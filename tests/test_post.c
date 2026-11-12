@@ -279,6 +279,27 @@ static void test_growth(void) {
 
 /* The queue counts its replaceable messages: a snapshot still replaces its twin after other
  * messages came and went (the scan stops at the last replaceable one). */
+/* RFC-0009 R9-08: a byte budget near SIZE_MAX must not wrap the sum of queued and new bytes. */
+static void test_budget_sum_does_not_wrap(void) {
+    gates_sender_t *s = new_sender(16, (gates_usize_t)-1);
+    app_t x;
+    make_tree(&x);
+    GT_ASSERT_OK(gates_node_set_message_handler(x.t, x.b, handler, &x.seen));
+    GT_ASSERT_OK(gates_sender_attach(s, x.t));
+    payload_t a = {0}, b = {0};
+    gates_message_t big = msg(gates_target(x.t, x.a), 1, &a, (gates_usize_t)-1);
+    GT_ASSERT_OK(gates_sender_post(s, &big));
+    gates_message_t two = msg(gates_target(x.t, x.a), 2, &b, 2);
+    GT_ASSERT(gates_sender_post(s, &two) == GATES_POST_FULL); /* SIZE_MAX + 2 wrapped to 1 and fitted */
+    GT_ASSERT(gates_sender_pending(s) == 1);
+    (void)gates_sender_dispatch(s, 0);
+    GT_ASSERT_OK(gates_sender_post(s, &two));
+    (void)gates_sender_dispatch(s, 0);
+    gates_sender_close(s);
+    gates_sender_release(s);
+    gates_tree_destroy(x.t);
+}
+
 static void test_replaceable_after_dispatch(void) {
     gates_sender_t *s = new_sender(16, 1000);
     app_t x;
@@ -625,6 +646,7 @@ int main(void) {
     test_growth();
     test_replaceable();
     test_replaceable_after_dispatch();
+    test_budget_sum_does_not_wrap();
     test_stale();
     test_bounded_and_reentrant();
     test_close();

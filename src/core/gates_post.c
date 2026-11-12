@@ -135,7 +135,7 @@ gates_err_t gates_i_sender_post(gates_sender_t *s, const gates_message_t *msg) {
             gates_message_t *q = &s->ring[(s->head + i - 1) % s->cap];
             if (q->replaceable) seen++;
             if (q->replaceable && q->kind == msg->kind && same_target(q->target, msg->target)) {
-                if (s->bytes - q->bytes + msg->bytes > s->max_bytes) {
+                if (msg->bytes > s->max_bytes - (s->bytes - q->bytes)) { /* no sum that could wrap */
                     s->sync.unlock(s->lock);
                     return GATES_POST_FULL;
                 }
@@ -148,7 +148,7 @@ gates_err_t gates_i_sender_post(gates_sender_t *s, const gates_message_t *msg) {
         }
     }
     if (!have_replaced) {
-        if (s->count == s->cap || s->bytes + msg->bytes > s->max_bytes) {
+        if (s->count == s->cap || msg->bytes > s->max_bytes - s->bytes) {
             s->sync.unlock(s->lock);
             return GATES_POST_FULL;
         }
