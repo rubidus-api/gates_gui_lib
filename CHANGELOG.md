@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.15.3] - 2026-12-06
+
+A maintenance release: one fix from the RFC-0009 review and a newer proven_c_lib.
+
+### Fixed
+
+- `gates_sender_post` checks a sender's byte budget by subtraction instead of adding the queued
+  and new bytes: with a `max_bytes` near `SIZE_MAX` the sum could wrap and let a message past the
+  limit.
+
+### Changed
+
+- The bundled proven_c_lib is v0.129.0 (was v0.113.0). The modules gates compiles from it are the
+  same, and no gates source changed for it. The copy also carries a table generated from the
+  Unicode Character Database (Unicode License v3, notice in `vendor/proven/THIRD_PARTY_NOTICES.md`);
+  gates does not compile it.
+- The project's Pages site opens on a home page (what gates is, downloads, the manual, features
+  with screenshots) instead of the list of manuals.
+
 ## [0.15.2] - 2026-11-11
 
 A second review of the whole source (correctness, memory, allocators, error handling), fixed.
