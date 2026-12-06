@@ -1,7 +1,7 @@
 # Web fonts
 
-The `.woff2` files here are the fonts below cut down to the characters this manual uses
-(`manual/book/build.py` makes them; do not edit them by hand). Each keeps its own copyright and
+The `.woff2` files here are the fonts below cut down to the characters the site uses (the manual
+pages and the home page; made when the site is built; do not edit them by hand). Each keeps its own copyright and
 licence records.
 
 | Files | Font | Licence |
