@@ -5,10 +5,10 @@
 <script>(function(){try{var s=JSON.parse(localStorage.getItem('rp-read')||'{}');var r=document.documentElement;if(s.theme&&s.theme!=='auto')r.setAttribute('data-theme',s.theme);if(s.fg)r.style.setProperty('--fg',s.fg);if(s.bg)r.style.setProperty('--bg',s.bg);if(s.link)r.style.setProperty('--link',s.link);if(s.width)r.setAttribute('data-measure','on');}catch(e){}})();</script></head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
-<div class="bar"><strong><a href="index.html">gates Manual</a></strong><button class="here-btn" type="button" aria-expanded="false" aria-controls="here-panel">ch. 5 <span class="caret">&#9662;</span></button><span class="sp"></span><span class="bar-nav"><a href="manual-04-commands-focus.html" title="Prev" aria-label="Prev">&larr;</a><a href="index.html" title="Contents" aria-label="Contents">&uarr;</a><a href="manual-06-text.html" title="Next" aria-label="Next">&rarr;</a></span></div><div id="here-panel" class="here-panel" hidden><div class="tools"><span class="ver">0.15.3</span><button class="tool" type="button" id="set-open">&#9881; Settings</button><a class="tool" href="toc.html">&#9636; Detailed contents</a><a class="tool" href="../ko/manual-05-views.html">Ko</a><a class="tool" href="https://github.com/rubidus-api/gates_gui_lib/releases/download/v0.15.3/gates-manual-0.15.3-en.pdf">&#10515; PDF</a><a class="tool" href="https://github.com/rubidus-api/gates_gui_lib" title="gates_gui_lib on GitHub">Git</a><a class="tool" href="https://rubidus-api.github.io/" title="rubidus-api.github.io - every published project">&#8962; All projects</a><a class="tool" href="https://github.com/rubidus-api" title="github.com/rubidus-api - every repository">&#8801; All repos</a></div><div class="setbox" id="setbox" hidden><label class="setrow"><input type="checkbox" id="s-width"><span>Limit line width</span></label><div class="setrow"><span class="setlbl">Theme</span><span class="seg"><button type="button" class="segb" data-theme="auto">System</button><button type="button" class="segb" data-theme="light">Light</button><button type="button" class="segb" data-theme="dark">Dark</button></span></div><div class="setrow"><span class="setlbl">Colours</span><label class="col"><span>Text</span><input type="color" id="s-fg"></label><label class="col"><span>Background</span><input type="color" id="s-bg"></label><label class="col"><span>Link</span><input type="color" id="s-link"></label></div><p class="setnote">Settings are kept in this browser only.</p></div><div class="here-head"><strong>In this chapter</strong></div><div class="here-body"><a class="lv3" href="#one-node-for-any-number-of-rows"><span class="tf-no">5.1</span>One node for any number of rows</a><a class="lv3" href="#lists-tables-trees-and-logs"><span class="tf-no">5.2</span>Lists, tables, trees and logs</a><a class="lv3" href="#cells-people-can-change"><span class="tf-no">5.3</span>Cells people can change</a><a class="lv3" href="#many-rows-at-once-multi-selection"><span class="tf-no">5.4</span>Many rows at once: multi-selection</a><a class="lv3" href="#a-records-fields-the-property-grid"><span class="tf-no">5.5</span>A record&#x27;s fields: the property grid</a><a class="lv3" href="#rules-for-models"><span class="tf-no">5.6</span>Rules for models</a></div></div>
+<div class="bar"><strong><a href="index.html">gates Manual</a></strong><button class="here-btn" type="button" aria-expanded="false" aria-controls="here-panel">ch. 5 <span class="caret">&#9662;</span></button><span class="sp"></span><span class="bar-nav"><a href="manual-04-commands-focus.html" title="Prev" aria-label="Prev">&larr;</a><a href="index.html" title="Contents" aria-label="Contents">&uarr;</a><a href="manual-06-text.html" title="Next" aria-label="Next">&rarr;</a></span></div><div id="here-panel" class="here-panel" hidden><div class="tools"><span class="ver">0.16.0</span><button class="tool" type="button" id="set-open">&#9881; Settings</button><a class="tool" href="toc.html">&#9636; Detailed contents</a><a class="tool" href="../ko/manual-05-views.html">Ko</a><a class="tool" href="https://github.com/rubidus-api/gates_gui_lib/releases/download/v0.16.0/gates-manual-0.16.0-en.pdf">&#10515; PDF</a><a class="tool" href="https://github.com/rubidus-api/gates_gui_lib" title="gates_gui_lib on GitHub">Git</a><a class="tool" href="https://rubidus-api.github.io/" title="rubidus-api.github.io - every published project">&#8962; All projects</a><a class="tool" href="https://github.com/rubidus-api" title="github.com/rubidus-api - every repository">&#8801; All repos</a></div><div class="setbox" id="setbox" hidden><label class="setrow"><input type="checkbox" id="s-width"><span>Limit line width</span></label><div class="setrow"><span class="setlbl">Theme</span><span class="seg"><button type="button" class="segb" data-theme="auto">System</button><button type="button" class="segb" data-theme="light">Light</button><button type="button" class="segb" data-theme="dark">Dark</button></span></div><div class="setrow"><span class="setlbl">Colours</span><label class="col"><span>Text</span><input type="color" id="s-fg"></label><label class="col"><span>Background</span><input type="color" id="s-bg"></label><label class="col"><span>Link</span><input type="color" id="s-link"></label></div><p class="setnote">Settings are kept in this browser only.</p></div><div class="here-head"><strong>In this chapter</strong></div><div class="here-body"><a class="lv3" href="#one-node-for-any-number-of-rows"><span class="tf-no">5.1</span>One node for any number of rows</a><a class="lv3" href="#lists-tables-trees-and-logs"><span class="tf-no">5.2</span>Lists, tables, trees and logs</a><a class="lv3" href="#cells-people-can-change"><span class="tf-no">5.3</span>Cells people can change</a><a class="lv3" href="#typing-through-a-table-and-sorting-it"><span class="tf-no">5.4</span>Typing through a table, and sorting it</a><a class="lv3" href="#many-rows-at-once-multi-selection"><span class="tf-no">5.5</span>Many rows at once: multi-selection</a><a class="lv3" href="#a-records-fields-the-property-grid"><span class="tf-no">5.6</span>A record&#x27;s fields: the property grid</a><a class="lv3" href="#rules-for-models"><span class="tf-no">5.7</span>Rules for models</a></div></div>
 <main id="content"><div class="wrap">
 <h2 id="top">5 Views over your data</h2>
-<div class="chapter-toc"><div class="rail-label">In this chapter</div><div class="rail-body"><a class="lv3" href="#one-node-for-any-number-of-rows"><span class="tf-no">5.1</span>One node for any number of rows</a><a class="lv3" href="#lists-tables-trees-and-logs"><span class="tf-no">5.2</span>Lists, tables, trees and logs</a><a class="lv3" href="#cells-people-can-change"><span class="tf-no">5.3</span>Cells people can change</a><a class="lv3" href="#many-rows-at-once-multi-selection"><span class="tf-no">5.4</span>Many rows at once: multi-selection</a><a class="lv3" href="#a-records-fields-the-property-grid"><span class="tf-no">5.5</span>A record&#x27;s fields: the property grid</a><a class="lv3" href="#rules-for-models"><span class="tf-no">5.6</span>Rules for models</a></div></div>
+<div class="chapter-toc"><div class="rail-label">In this chapter</div><div class="rail-body"><a class="lv3" href="#one-node-for-any-number-of-rows"><span class="tf-no">5.1</span>One node for any number of rows</a><a class="lv3" href="#lists-tables-trees-and-logs"><span class="tf-no">5.2</span>Lists, tables, trees and logs</a><a class="lv3" href="#cells-people-can-change"><span class="tf-no">5.3</span>Cells people can change</a><a class="lv3" href="#typing-through-a-table-and-sorting-it"><span class="tf-no">5.4</span>Typing through a table, and sorting it</a><a class="lv3" href="#many-rows-at-once-multi-selection"><span class="tf-no">5.5</span>Many rows at once: multi-selection</a><a class="lv3" href="#a-records-fields-the-property-grid"><span class="tf-no">5.6</span>A record&#x27;s fields: the property grid</a><a class="lv3" href="#rules-for-models"><span class="tf-no">5.7</span>Rules for models</a></div></div>
 <p>Header: <code>gates/view.h</code>.</p>
 <h3 id="one-node-for-any-number-of-rows">5.1 One node for any number of rows<a class="plink" href="#one-node-for-any-number-of-rows" aria-label="Link to this section" title="Link to this section">#</a></h3>
 <p>A list with a million rows is still one node. The rows belong to the application: it describes them through a model - how many there are, the id at a position, the position of an id, the text of a cell - and gates asks only for the rows it shows (at most <code>GATES_VIEW_MAX_ROWS</code> at a time). Nothing is copied into gates, and scrolling through a million rows costs what scrolling through a screenful costs.</p>
@@ -95,7 +95,7 @@ int main(void) {
     return 0;
 }</code></pre>
 <h3 id="lists-tables-trees-and-logs">5.2 Lists, tables, trees and logs<a class="plink" href="#lists-tables-trees-and-logs" aria-label="Link to this section" title="Link to this section">#</a></h3>
-<ul><li>A list has no columns; the cell asked for is column 0.</li><li>A table has columns (<code>gates_column_desc_t</code>: id, label, width, minimum) and may show a header. Clicking a header cell sends SORT_REQUESTED with the column id: the application sorts its rows and calls <code>gates_view_model_changed</code>. Dragging a header edge resizes a column. <code>gates_view_set_column_hidden</code> and <code>gates_view_move_column</code> choose and order the columns; with <code>column_menu</code> in the description a right press on the header (or Shift+F10 on the table) opens a menu with a checked entry per column, and the last shown column cannot be hidden. gates/state.h saves widths, order and hidden columns.</li><li>A tree is a list whose model also answers <code>row_info</code>: depth, whether the row can open, whether it is open, a loading or error state. Opening and closing are requests (EXPAND_REQUESTED): the application changes its flattened rows and calls <code>gates_view_model_changed</code>. gates never walks rows it does not show.</li><li>A log (<code>gates_log_create</code>) owns its lines: append text, keep a line and byte limit, drop the oldest, and follow the end while the person has not scrolled away. Scrolling away or back reports GATES_EVENT_FOLLOW_CHANGED (<code>ev-&gt;result</code> 1 while following), so a status line can say so without watching the pointer.</li></ul>
+<ul><li>A list has no columns; the cell asked for is column 0.</li><li>A table has columns (<code>gates_column_desc_t</code>: id, label, width, minimum) and may show a header. Clicking a header cell sends SORT_REQUESTED with the column id: the application sorts its rows and calls <code>gates_view_model_changed</code>, or lets a sorter do it (below). Dragging a header edge resizes a column. <code>gates_view_set_column_hidden</code> and <code>gates_view_move_column</code> choose and order the columns; with <code>column_menu</code> in the description a right press on the header (or Shift+F10 on the table) opens a menu with a checked entry per column, and the last shown column cannot be hidden. gates/state.h saves widths, order and hidden columns.</li><li>A tree is a list whose model also answers <code>row_info</code>: depth, whether the row can open, whether it is open, a loading or error state. Opening and closing are requests (EXPAND_REQUESTED): the application changes its flattened rows and calls <code>gates_view_model_changed</code>. gates never walks rows it does not show.</li><li>A log (<code>gates_log_create</code>) owns its lines: append text, keep a line and byte limit, drop the oldest, and follow the end while the person has not scrolled away. Scrolling away or back reports GATES_EVENT_FOLLOW_CHANGED (<code>ev-&gt;result</code> 1 while following), so a status line can say so without watching the pointer.</li></ul>
 <p>Every view also answers typing: the letters typed select the next row whose cell in the current column - the one outlined, moved with Ctrl+Left/Right or a click - starts with them, or its first shown cell when there is no current column (0.10.0; a pause of a second starts over; the same letter again steps through such rows). Ctrl+C puts the selected row's shown cells on the clipboard, separated by tabs.</p>
 <h3 id="cells-people-can-change">5.3 Cells people can change<a class="plink" href="#cells-people-can-change" aria-label="Link to this section" title="Link to this section">#</a></h3>
 <p>A column can show more than text (<code>gates_column_desc_t.kind</code>): <code>GATES_CELL_CHECK</code> draws a check box from <code>cell.checked</code>, <code>GATES_CELL_PROGRESS</code> a bar from <code>cell.permille</code> (0 to 1000), and <code>GATES_CELL_ICON_TEXT</code> a 16 x 16 icon (<code>cell.icon</code>, see chapter 13) before the text. A column with a <code>paint</code> function draws its cells itself, clipped to each cell.</p>
@@ -220,7 +220,113 @@ int main(void) {
     gates_tree_destroy(t);
     return 0;
 }</code></pre>
-<h3 id="many-rows-at-once-multi-selection">5.4 Many rows at once: multi-selection<a class="plink" href="#many-rows-at-once-multi-selection" aria-label="Link to this section" title="Link to this section">#</a></h3>
+<h3 id="typing-through-a-table-and-sorting-it">5.4 Typing through a table, and sorting it<a class="plink" href="#typing-through-a-table-and-sorting-it" aria-label="Link to this section" title="Link to this section">#</a></h3>
+<p>A table a person fills in like a spreadsheet sets <code>cell_navigation</code> in its description (0.16.0). Enter on the selected row starts editing the cell F2 would edit (with no such cell Enter still activates the row). While a text cell is being edited, Tab and Shift+Tab commit and edit the next or previous editable text cell, on to the next or previous row and, past the last cell, out of the table; Enter and Shift+Enter, Down and Up go to the same column in the next or previous row; Left and Right do the same sideways once the caret is at the start or end of the text. Every move commits first, and a refused commit moves nothing. Letters on a selected row still search (type-ahead), check columns are passed over, and Escape cancels as before.</p>
+<p>The header shows which column the rows are sorted by: <code>gates_view_set_sort</code> puts a small triangle at the end of that header cell (pointing up for ascending), screen readers hear it as the table's status ("Sorted by Price, ascending"), and gates/state.h saves it. It is only a mark.</p>
+<p>A sorter (<code>gates_sorter_t</code>) sorts for the program. The program keeps its rows in its own order and gives a compare function; the sorter is a rows model in front of the program's model, bound to the view instead. Passing every SORT_REQUESTED to <code>gates_view_apply_sort</code> sorts ascending by a new column and flips the direction for the same one, and sets the mark. The sort is stable, keeps the selected item and, for a multi-select view, the selection store given in its description. Cells and edits reach the program's model by id; an edit does not re-sort. After rows come or go, call <code>gates_sorter_base_changed</code> (until then the rows show in the program's order; a selection store is cleared when the row count changed). gates/state.h restores the mark, not the order: after loading, call <code>gates_sorter_sort</code> with what <code>gates_view_sort</code> returns. Sorting walks every row: about n log n compares on the UI thread and 16 bytes per row; out of memory, nothing changes. Trees and logs cannot be sorted this way.</p>
+<pre><code class="lang-c">/* manual example (host): a price list sorted by the sorter and typed into with cell navigation.
+ * expect: by price: Kiwi Pear Apple Fig; descending: Fig Apple Pear Kiwi; typed: Fig=4 Apple=2 */
+#include &lt;gates/gates.h&gt;
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+
+enum { COL_NAME = 1, COL_PRICE = 2 };
+
+typedef struct fruit_t {
+    char name[16];
+    char price[8];
+} fruit_t;
+
+/* The program's rows, in its own order: id = row + 1. */
+static fruit_t fruit[] = { { "Apple", "3" }, { "Pear", "2" }, { "Kiwi", "1" }, { "Fig", "5" } };
+enum { N = 4 };
+
+static gates_u64 f_count(void *u) { (void)u; return N; }
+static gates_item_id_t f_id_at(void *u, gates_u64 row) { (void)u; return row &lt; N ? row + 1 : 0; }
+static bool f_index_of(void *u, gates_item_id_t id, gates_u64 *row) {
+    (void)u;
+    if (id == 0 || id &gt; N) return false;
+    *row = id - 1;
+    return true;
+}
+static gates_err_t f_cell(void *u, gates_item_id_t id, gates_column_id_t col, gates_cell_t *out) {
+    (void)u;
+    const char *s = col == COL_NAME ? fruit[id - 1].name : fruit[id - 1].price;
+    out-&gt;text = (gates_str_t){ .ptr = (const gates_u8 *)s, .size = strlen(s) };
+    return GATES_OK;
+}
+static gates_err_t f_set_cell(void *u, gates_item_id_t id, gates_column_id_t col, const gates_cell_t *value) {
+    (void)u;
+    char *to = col == COL_NAME ? fruit[id - 1].name : fruit[id - 1].price;
+    if (value-&gt;text.size == 0 || value-&gt;text.size &gt;= sizeof fruit[0].price) return PROVEN_ERR_INVALID_ARG;
+    memcpy(to, value-&gt;text.ptr, value-&gt;text.size);
+    to[value-&gt;text.size] = 0;
+    return GATES_OK;
+}
+/* The sorter asks: does a come before b in ascending order? */
+static int by(void *u, gates_item_id_t a, gates_item_id_t b, gates_column_id_t col) {
+    (void)u;
+    if (col == COL_PRICE) return atoi(fruit[a - 1].price) - atoi(fruit[b - 1].price);
+    return strcmp(fruit[a - 1].name, fruit[b - 1].name);
+}
+
+static void print_order(const char *what, const gates_rows_model_t *shown) {
+    printf("%s:", what);
+    for (gates_u64 r = 0; r &lt; shown-&gt;count(shown-&gt;user); r++) printf(" %s", fruit[shown-&gt;id_at(shown-&gt;user, r) - 1].name);
+}
+
+static void press(gates_tree_t *t, gates_key_t key) {
+    gates_key_event_t ev = { .key = key, .down = true };
+    (void)gates_input_key(t, &amp;ev);
+    ev.down = false;
+    (void)gates_input_key(t, &amp;ev);
+}
+
+int main(void) {
+    gates_tree_t *t = nullptr;
+    if (!gates_is_ok(gates_tree_create(&amp;(gates_tree_desc_t){0}, &amp;t))) return 1;
+    const gates_column_desc_t cols[] = {
+        { .id = COL_NAME, .label = GATES_STR_INIT("Fruit"), .width = 100 },
+        { .id = COL_PRICE, .label = GATES_STR_INIT("Price"), .width = 60, .editable = true },
+    };
+    gates_rows_model_t model = { .count = f_count, .id_at = f_id_at, .index_of = f_index_of,
+                                 .cell = f_cell, .set_cell = f_set_cell };
+    gates_sorter_t *sorter = nullptr;
+    gates_node_t table;
+    if (!gates_is_ok(gates_sorter_create(&amp;(gates_sorter_desc_t){ .base = &amp;model, .compare = by }, &amp;sorter)) ||
+        !gates_is_ok(gates_view_create(t, gates_tree_root(t),
+                                       &amp;(gates_view_desc_t){ .columns = cols, .column_count = 2, .header = true,
+                                                             .cell_navigation = true },
+                                       &amp;table)) ||
+        !gates_is_ok(gates_view_set_model(t, table, gates_sorter_model(sorter))) ||
+        !gates_is_ok(gates_layout_run(t, (gates_size_t){ 240, 160 }, gates_text_backend_builtin()))) {
+        return 1;
+    }
+    const gates_rows_model_t *shown = gates_sorter_model(sorter);
+    /* What a click on "Price" does when the handler passes SORT_REQUESTED to gates_view_apply_sort:
+     * ascending first, the other way on the next click. */
+    gates_event_t click = { .kind = GATES_EVENT_SORT_REQUESTED, .source = table, .result = COL_PRICE };
+    (void)gates_view_apply_sort(t, &amp;click, sorter);
+    print_order("by price", shown);
+    (void)gates_view_apply_sort(t, &amp;click, sorter);
+    print_order("; descending", shown);
+
+    /* A person selects the first row and types: Enter edits the price, Enter again moves down. */
+    gates_tree_set_focus(t, table);
+    press(t, GATES_KEY_HOME);
+    press(t, GATES_KEY_ENTER);
+    (void)gates_input_char(t, '4');
+    press(t, GATES_KEY_ENTER);
+    (void)gates_input_char(t, '2');
+    press(t, GATES_KEY_ENTER);
+    printf("; typed: %s=%s %s=%s\n", fruit[3].name, fruit[3].price, fruit[0].name, fruit[0].price);
+    gates_tree_destroy(t);
+    gates_sorter_destroy(sorter);
+    return 0;
+}</code></pre>
+<h3 id="many-rows-at-once-multi-selection">5.5 Many rows at once: multi-selection<a class="plink" href="#many-rows-at-once-multi-selection" aria-label="Link to this section" title="Link to this section">#</a></h3>
 <p>A view made with <code>multi_select</code> lets a person select many rows: Shift+click and Shift with the arrows make a range from an anchor, Ctrl+click and Ctrl+Space add or remove one row, Ctrl+A takes all, and Ctrl with the arrows moves the focus without changing the selection. Pressing on a row and dragging selects the rows passed over (with Ctrl held at the press, adds them); past the top or bottom of the rows the view scrolls one row for each pointer move (0.10.0). The selection is the program's, like the rows: the model answers <code>next_selected(row)</code> - the first selected row at or after <code>row</code> - and each gesture arrives as GATES_EVENT_SELECT_REQUESTED (<code>ev-&gt;result</code> says ONE, TOGGLE, RANGE, ADD_RANGE or ALL; <code>ev-&gt;item</code> is the target row and <code>ev-&gt;anchor</code> where the range starts). The program changes its selection and calls <code>gates_view_model_changed</code>.</p>
 <p>Because gates only asks about rows it paints, describes or copies, the program can keep any number of selected rows in a small form - a few ranges; "all" of a million rows is one range. gates has such a store (0.10.0): <code>gates_selection_create</code> makes one, the model's <code>next_selected</code> answers <code>gates_selection_next</code>, and <code>gates_view_apply_selection(tree, ev, sel)</code> applies a request (ids turned into rows through the model) and repaints. When rows are inserted or removed, <code>gates_selection_rows_inserted</code> / <code>_rows_removed</code> move the ranges with them; <code>gates_selection_range</code> walks them for the program's own use. A program with its own idea of a selection keeps it instead - the view never reads the store. Ctrl+C copies up to <code>GATES_VIEW_COPY_MAX</code> (10000) selected rows itself, one per line; past that it sends GATES_EVENT_COPY_REQUESTED and leaves the copying to the program. <code>gates_view_selected</code> stays the focus row. Screen readers see a list that selects many (<code>gates_access_set_item_selected</code> joins or leaves a row, as a request).</p>
 <pre><code class="lang-c">/* manual example (host): a million rows, selected together - kept in a selection store.
@@ -313,7 +419,7 @@ int main(void) {
     gates_selection_destroy(a.sel);
     return 0;
 }</code></pre>
-<h3 id="a-records-fields-the-property-grid">5.5 A record's fields: the property grid<a class="plink" href="#a-records-fields-the-property-grid" aria-label="Link to this section" title="Link to this section">#</a></h3>
+<h3 id="a-records-fields-the-property-grid">5.6 A record's fields: the property grid<a class="plink" href="#a-records-fields-the-property-grid" aria-label="Link to this section" title="Link to this section">#</a></h3>
 <p>When one record has many typed fields - a document's settings, the selected object in an inspector - <code>gates_propgrid_create</code> (gates/propgrid.h) lays them out as rows of a name and an editor: <code>gates_propgrid_add_text</code>, <code>_bool</code>, <code>_choice</code> and <code>_number</code> make a text box, check box, choice or spin box. Properties are grouped by category, each a collapsible group box; properties without one come first. Every property has a stable id: <code>gates_propgrid_editor</code> gives its editor for setting and reading the value with the editor's own functions, and one handler (<code>gates_propgrid_set_handler</code>) hears every change a person makes as VALUE_CHANGED with the property id in <code>ev-&gt;result</code> and the value in <code>ev-&gt;text</code>, <code>ev-&gt;checked</code> or <code>ev-&gt;value</code>.</p>
 <pre><code class="lang-c">/* manual example (host): a property grid over a document's settings.
  * expect: 4 properties in 2 categories; property 2 (Pages) is now 13; property 3 (Draft) is now off */
@@ -362,7 +468,7 @@ int main(void) {
     gates_tree_destroy(t);
     return 0;
 }</code></pre>
-<h3 id="rules-for-models">5.6 Rules for models<a class="plink" href="#rules-for-models" aria-label="Link to this section" title="Link to this section">#</a></h3>
+<h3 id="rules-for-models">5.7 Rules for models<a class="plink" href="#rules-for-models" aria-label="Link to this section" title="Link to this section">#</a></h3>
 <p>Model callbacks run on the UI thread, never during event dispatch or inside another callback, and never after <code>gates_view_set_model(view, nullptr)</code> returns. A cell's text is borrowed until the next call into the model. The model must not change between <code>gates_view_model_changed</code> calls without telling the view; <code>set_cell</code> is the one callback that may change it (the view reads it again afterwards).</p>
 <div class="nav"><a href="manual-04-commands-focus.html">&larr; Prev</a><span class="sp"></span><a href="index.html">Contents</a><span class="sp"></span><a href="manual-06-text.html">Next &rarr;</a></div>
 </div></main>
