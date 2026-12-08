@@ -21,7 +21,7 @@ Windows programs built by `make win` (mingw-w64) into `build/win/`. Every exampl
 | `ctl_choice` | choice, error state | picks from a dropdown list; "Other" shows a name field marked invalid while empty | VALUE_CHANGED, TEXT_CHANGED |
 | `ctl_progress` | progress, separator, timer | reads how far work has come; steps it with buttons or lets a timer fill it | ACTIVATED, timers |
 | `ctl_list` | list view | browses a million generated rows by keys, wheel and thumb; activates a row | SELECTION_CHANGED, ACTIVATED |
-| `ctl_table` | table view | sorts by clicking headers, resizes columns, scrolls sideways; the selection follows its item | SORT_REQUESTED, SELECTION_CHANGED |
+| `ctl_table` | table view | sorts by clicking headers through a sorter (the header shows the direction), resizes columns, scrolls sideways; Name and Note are typed into with cell navigation (Enter, Tab, arrows); the selection follows its item | SORT_REQUESTED, SELECTION_CHANGED, CELL_EDITED |
 | `ctl_tree` | tree view | opens and closes folders by keys or marks; sees loading and error rows | EXPAND_REQUESTED |
 | `ctl_log` | log view | watches a bounded log follow its end, scrolls back to read, sees dropped lines counted | SELECTION_CHANGED, FOLLOW_CHANGED |
 

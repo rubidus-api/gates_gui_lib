@@ -47,7 +47,10 @@ changes it; the title bar follows too. `gates_window_set_theme_mode` fixes a mod
 rules of chapter 9: `gates_theme_audit` checks one.
 
 Focus and errors are never shown by colour alone: the focus ring and the error border have a
-width (at least 2 units), so they read in any theme.
+width (at least 2 units), so they read in any theme. A focused button, choice or toolbar button draws its
+ring one unit thicker than the theme's width and is also filled: the control background with a fifth of the focus ring's colour, or, in a theme that
+does not show state by background (high contrast) or where the text would fall under 4.5:1, the
+selection colours.
 
 ## Fonts
 

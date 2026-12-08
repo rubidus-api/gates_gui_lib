@@ -623,6 +623,113 @@ static void test_allocation_failure(void) {
     gates_tree_destroy(t);
 }
 
+/* -- a focused button is filled, not only ringed (owner 2026-12-06) ---------------------------- */
+
+static double lum1(gates_u8 v) {
+    double c = v / 255.0;
+    return c <= 0.04045 ? c / 12.92 : __builtin_pow((c + 0.055) / 1.055, 2.4);
+}
+
+static double contrast(gates_color_t a, gates_color_t b) {
+    double la = 0.2126 * lum1(a.r) + 0.7152 * lum1(a.g) + 0.0722 * lum1(a.b);
+    double lb = 0.2126 * lum1(b.r) + 0.7152 * lum1(b.g) + 0.0722 * lum1(b.b);
+    return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
+}
+
+/* The first RECT drawn exactly over r, and the first TEXT inside it. */
+static void fill_and_text(const gates_draw_list_t *dl, gates_rect_t r, gates_color_t *fill, gates_color_t *fg) {
+    bool got_fill = false, got_text = false;
+    for (gates_u32 i = 0; i < gates_draw_list_len(dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(dl, i);
+        if (!got_fill && c->kind == GATES_DRAW_RECT && c->rect.x == r.x && c->rect.y == r.y && c->rect.w == r.w &&
+            c->rect.h == r.h) {
+            *fill = c->color;
+            got_fill = true;
+        } else if (got_fill && !got_text && c->kind == GATES_DRAW_TEXT && c->rect.x >= r.x &&
+                   c->rect.x < r.x + r.w && c->rect.y >= r.y && c->rect.y < r.y + r.h) {
+            *fg = c->color;
+            got_text = true;
+        }
+    }
+    GT_ASSERT(got_fill && got_text);
+}
+
+/* The thickness of the focus ring drawn exactly over r, or 0 (T072: buttons and choices draw it one
+ * unit thicker than the theme's focus width). */
+static gates_i32 ring_width(const gates_draw_list_t *dl, const gates_theme_t *th, gates_rect_t r) {
+    gates_color_t ring = gates_theme_color(th, GATES_COLOR_FOCUS_RING);
+    for (gates_u32 i = 0; i < gates_draw_list_len(dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(dl, i);
+        if (c->kind == GATES_DRAW_BORDER && c->rect.x == r.x && c->rect.y == r.y && c->rect.w == r.w &&
+            c->rect.h == r.h && same_color(c->color, ring)) {
+            return c->thickness;
+        }
+    }
+    return 0;
+}
+
+static void focus_fill_in(const gates_theme_t *th, bool high_contrast) {
+    const gates_theme_t *keep = theme;
+    theme = th;
+    gates_tree_t *t = new_tree((gates_allocator_t){0});
+    gates_node_t root = gates_tree_root(t), btn, other;
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("Save"), nullptr, nullptr, &btn));
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("Other"), nullptr, nullptr, &other));
+    layout(t);
+    gates_rect_t r = gates_node_layout_rect(t, btn);
+    gates_draw_list_t dl;
+    gates_color_t fill = {0}, fg = {0};
+
+    gates_tree_set_focus(t, other);
+    paint(t, &dl);
+    fill_and_text(&dl, r, &fill, &fg);
+    GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_CONTROL_BG)));
+    gates_draw_list_deinit(&dl);
+
+    gates_tree_set_focus(t, btn);
+    paint(t, &dl);
+    fill_and_text(&dl, r, &fill, &fg);
+    /* The background says it, apart from the resting and hover looks; the text stays readable. */
+    GT_ASSERT(!same_color(fill, gates_theme_color(th, GATES_COLOR_CONTROL_BG)));
+    GT_ASSERT(!same_color(fill, gates_theme_color(th, GATES_COLOR_CONTROL_HOVER_BG)));
+    GT_ASSERT(contrast(fg, fill) >= 4.5);
+    if (high_contrast) { /* system colours only: the highlight pair */
+        GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_SELECTION_BG)));
+        GT_ASSERT(same_color(fg, gates_theme_color(th, GATES_COLOR_SELECTION_FG)));
+    }
+    GT_ASSERT(drawn_color(&dl, GATES_DRAW_BORDER, r, GATES_COLOR_FOCUS_RING)); /* the ring stays */
+    GT_ASSERT(ring_width(&dl, th, r) == gates_theme_focus_width(th) + 1);     /* one unit thicker */
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(t);
+    theme = keep;
+}
+
+static void test_focus_fill(void) {
+    focus_fill_in(gates_theme_light(), false);
+    focus_fill_in(gates_theme_dark(), false);
+    gates_theme_t hc;
+    gates_theme_high_contrast(nullptr, &hc);
+    focus_fill_in(&hc, true);
+
+    /* A choice too: its box is filled while it has the focus. */
+    choice_app_t a;
+    make_choice(&a, (gates_allocator_t){0});
+    gates_rect_t cr = gates_node_layout_rect(a.t, a.choice);
+    gates_draw_list_t dl;
+    gates_color_t fill = {0}, fg = {0};
+    paint(a.t, &dl);
+    fill_and_text(&dl, cr, &fill, &fg);
+    GT_ASSERT(same_color(fill, gates_theme_color(theme, GATES_COLOR_CONTROL_BG)));
+    gates_draw_list_deinit(&dl);
+    gates_tree_set_focus(a.t, a.choice);
+    paint(a.t, &dl);
+    fill_and_text(&dl, cr, &fill, &fg);
+    GT_ASSERT(!same_color(fill, gates_theme_color(theme, GATES_COLOR_CONTROL_BG)) && contrast(fg, fill) >= 4.5);
+    GT_ASSERT(ring_width(&dl, theme, cr) == gates_theme_focus_width(theme) + 1);
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(a.t);
+}
+
 int main(void) {
     be = gates_text_backend_builtin();
     theme = gates_theme_light();
@@ -631,6 +738,7 @@ int main(void) {
     test_radio();
     test_choice();
     test_invalid_textbox();
+    test_focus_fill();
     test_allocation_failure();
     return gt_report("test_controls");
 }

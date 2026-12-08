@@ -908,6 +908,30 @@ static void test_toolbar(void) {
     draw_texts(&dl, buf, sizeof buf);
     GT_ASSERT(strstr(buf, "CutCopyPaste") != nullptr && strstr(buf, "Help") != nullptr);
     GT_ASSERT(strstr(buf, ">>") == nullptr);
+    {   /* With the keyboard on the toolbar its button is filled, not only ringed (owner 2026-12-06). */
+        gates_tree_set_focus(t, a.bar);
+        gates_draw_list_t fl;
+        GT_ASSERT_OK(gates_draw_list_init(&fl, (gates_allocator_t){0}, 0));
+        GT_ASSERT_OK(gates_paint_tree(t, &fl, theme, be));
+        gates_rect_t r0 = tb_rect(&a, 0);
+        bool filled = false, ringed = false;
+        for (gates_u32 i = 0; i < gates_draw_list_len(&fl); i++) {
+            const gates_draw_cmd_t *c = gates_draw_list_at(&fl, i);
+            /* the painted box stops one pixel above the band's line */
+            if (c->rect.x != r0.x || c->rect.y != r0.y || c->rect.w != r0.w || c->rect.h != r0.h - 1) continue;
+            gates_color_t rest = gates_theme_color(theme, GATES_COLOR_CONTROL_BG);
+            gates_color_t hover = gates_theme_color(theme, GATES_COLOR_CONTROL_HOVER_BG);
+            if (c->kind == GATES_DRAW_RECT && memcmp(&c->color, &rest, sizeof rest) != 0 &&
+                memcmp(&c->color, &hover, sizeof hover) != 0) filled = true;
+            gates_color_t ring = gates_theme_color(theme, GATES_COLOR_FOCUS_RING);
+            /* one unit thicker than the theme's focus width (T072) */
+            if (c->kind == GATES_DRAW_BORDER && memcmp(&c->color, &ring, sizeof ring) == 0 &&
+                c->thickness == gates_theme_focus_width(theme) + 1) ringed = true;
+        }
+        GT_ASSERT(filled && ringed);
+        gates_draw_list_deinit(&fl);
+        gates_tree_set_focus(t, a.box);
+    }
     /* A click invokes and leaves the focus in the text box. */
     click_at(t, mid(tb_rect(&a, 2)));
     dispatch(t);

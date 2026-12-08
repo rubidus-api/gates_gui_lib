@@ -204,6 +204,9 @@ static void layout(gates_tree_t *t) {
 }
 
 static gates_column_desc_t cols[6];
+static bool nav;                 /* make_app: cell_navigation (0.16.0) */
+static gates_u64 fake_now(void *ctx);
+static void fake_changed(void *ctx);
 
 static void make_cols(own_t *own) {
     gates_column_desc_t c[6] = {
@@ -223,7 +226,7 @@ static void make_app(app_t *a, gates_u64 rows, bool writable) {
     GT_ASSERT_OK(gates_tree_create(&(gates_tree_desc_t){0}, &a->t));
     gates_node_t root = gates_tree_root(a->t);
     GT_ASSERT_OK(gates_layout_set(a->t, root, GATES_LAYOUT_KIND_COLUMN));
-    gates_view_desc_t d = { .columns = cols, .column_count = 6, .header = true };
+    gates_view_desc_t d = { .columns = cols, .column_count = 6, .header = true, .cell_navigation = nav };
     GT_ASSERT_OK(gates_view_create(a->t, root, &d, &a->view));
     GT_ASSERT_OK(gates_layout_set_child_grow(a->t, a->view, 1));
     GT_ASSERT_OK(gates_button_create(a->t, root, GATES_STR("after"), nullptr, nullptr, &a->after));
@@ -566,6 +569,163 @@ static void test_focus_leaving_commits(void) {
     GT_ASSERT(gates_view_edit(a.t, a.view, 103, 77) == PROVEN_ERR_INVALID_ARG);      /* no such column */
     GT_ASSERT(gates_view_edit(a.t, a.view, 999, C_NAME) == PROVEN_ERR_INVALID_ARG);  /* no such row */
     GT_ASSERT(gates_view_edit(a.t, a.view, 0, C_NAME) == PROVEN_ERR_INVALID_ARG);
+    free_app(&a);
+}
+
+/* -- cell navigation (0.16.0, T073) ------------------------------------------------------- */
+
+static bool keym(gates_tree_t *t, gates_key_t k, bool shift) {
+    gates_key_event_t e = { .key = k, .down = true, .shift = shift };
+    bool r = gates_input_key(t, &e);
+    e.down = false;
+    (void)gates_input_key(t, &e);
+    return r;
+}
+
+static bool editing_at(app_t *a, gates_item_id_t want_id, gates_column_id_t want_col) {
+    gates_item_id_t id = 0;
+    gates_column_id_t col = 0;
+    return gates_view_editing(a->t, a->view, &id, &col) && id == want_id && col == want_col &&
+           focused(a, gates_view_editor(a->t, a->view)) && gates_view_selected(a->t, a->view) == want_id;
+}
+
+static void test_cell_navigation(void) {
+    app_t a;
+    nav = true;
+    make_app(&a, 3, true); /* editable text cells: Name (position 0) and File (3); Done is a check */
+    nav = false;
+    gates_node_t ed = gates_view_editor(a.t, a.view);
+    gates_tree_set_focus(a.t, a.view);
+    /* Not editing: Enter starts editing F2's cell of the selected row; no ACTIVATED. */
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN)); /* row 100 */
+    GT_ASSERT(key(a.t, GATES_KEY_ENTER));
+    GT_ASSERT(editing_at(&a, 100, C_NAME));
+    dispatch(&a);
+    GT_ASSERT(count_kind(&a.rec, GATES_EVENT_ACTIVATED) == 0);
+    /* Tab: commit, then the next editable text cell in the row (the check column is passed over). */
+    a.rec.n = 0;
+    type(a.t, "a0");
+    GT_ASSERT(key(a.t, GATES_KEY_TAB));
+    GT_ASSERT(strcmp(a.m.rows[0].name, "a0") == 0);
+    GT_ASSERT(editing_at(&a, 100, C_FILE));
+    GT_ASSERT(str_is(gates_textbox_text(a.t, ed), "f0.txt"));
+    /* Past the row's end: the first editable cell of the next row, which becomes selected. */
+    GT_ASSERT(key(a.t, GATES_KEY_TAB));
+    GT_ASSERT(editing_at(&a, 101, C_NAME));
+    /* Shift+Tab before the row's start: the last editable cell of the previous row. */
+    GT_ASSERT(keym(a.t, GATES_KEY_TAB, true));
+    GT_ASSERT(editing_at(&a, 100, C_FILE));
+    /* Enter: commit, the same column in the next row; Shift+Enter the row above. */
+    type(a.t, "x.bin");
+    GT_ASSERT(key(a.t, GATES_KEY_ENTER));
+    GT_ASSERT(strcmp(a.m.rows[0].file, "x.bin") == 0);
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    GT_ASSERT(keym(a.t, GATES_KEY_ENTER, true));
+    GT_ASSERT(editing_at(&a, 100, C_FILE));
+    /* Down / Up: the same column in the row below / above; none there: stay. */
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN));
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN));
+    GT_ASSERT(editing_at(&a, 102, C_FILE));
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN));
+    GT_ASSERT(editing_at(&a, 102, C_FILE));
+    GT_ASSERT(key(a.t, GATES_KEY_UP));
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    /* Left / Right move the caret inside the text; at its start / end they move to the cell beside. */
+    gates_u32 b = 0, e = 0;
+    GT_ASSERT_OK(gates_textbox_selection(a.t, ed, &b, &e));
+    GT_ASSERT(b == 0 && e == 6);         /* "f1.txt" selected on arrival */
+    GT_ASSERT(key(a.t, GATES_KEY_LEFT)); /* the selection collapses: still this cell */
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    GT_ASSERT(key(a.t, GATES_KEY_LEFT)); /* at the start: the cell before */
+    GT_ASSERT(editing_at(&a, 101, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_RIGHT)); /* collapses to the end */
+    GT_ASSERT(editing_at(&a, 101, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_LEFT));  /* inside the text: the caret moves */
+    GT_ASSERT(editing_at(&a, 101, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_RIGHT)); /* back at the end */
+    GT_ASSERT(key(a.t, GATES_KEY_RIGHT)); /* at the end: the cell after */
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    GT_ASSERT(key(a.t, GATES_KEY_RIGHT)); /* collapse */
+    GT_ASSERT(key(a.t, GATES_KEY_RIGHT)); /* no cell after in the row: stay */
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    /* Shift with the arrows selects text, as in any text box. */
+    GT_ASSERT(keym(a.t, GATES_KEY_LEFT, true));
+    GT_ASSERT_OK(gates_textbox_selection(a.t, ed, &b, &e));
+    GT_ASSERT(b == 6 && e == 5 && editing_at(&a, 101, C_FILE)); /* anchor, caret */
+    /* Each commit with a change reported CELL_EDITED; moving reported SELECTION_CHANGED (person). */
+    dispatch(&a);
+    GT_ASSERT(count_kind(&a.rec, GATES_EVENT_CELL_EDITED) == 2);
+    GT_ASSERT(count_kind(&a.rec, GATES_EVENT_SELECTION_CHANGED) >= 1); /* queued ones merge */
+    /* A composition takes the keys first. */
+    (void)gates_input_preedit(a.t, GATES_STR("ka"), 2);
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN) || true);
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    (void)gates_input_preedit_cancel(a.t);
+    /* A refused commit keeps the editor open and marked invalid; nothing moves. */
+    type(a.t, "bad");
+    a.m.refuse = PROVEN_ERR_INVALID_ARG;
+    GT_ASSERT(key(a.t, GATES_KEY_TAB));
+    GT_ASSERT(editing_at(&a, 101, C_FILE) && gates_textbox_invalid(a.t, ed));
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN));
+    GT_ASSERT(editing_at(&a, 101, C_FILE));
+    a.m.refuse = GATES_OK;
+    GT_ASSERT(key(a.t, GATES_KEY_ESCAPE)); /* Escape cancels, as before */
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr) && focused(&a, a.view));
+    /* Tab on the last editable cell of the last row commits and leaves the view. */
+    GT_ASSERT_OK(gates_view_edit(a.t, a.view, 102, C_FILE));
+    type(a.t, "end");
+    GT_ASSERT(key(a.t, GATES_KEY_TAB));
+    GT_ASSERT(strcmp(a.m.rows[2].file, "end") == 0);
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr) && focused(&a, a.after));
+    /* Shift+Tab on the first cell of the first row leaves backwards. */
+    GT_ASSERT_OK(gates_view_edit(a.t, a.view, 100, C_NAME));
+    GT_ASSERT(keym(a.t, GATES_KEY_TAB, true));
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr));
+    GT_ASSERT(!focused(&a, a.view) && !focused(&a, ed));
+    /* Enter on the last row commits only (as without the flag). */
+    GT_ASSERT_OK(gates_view_edit(a.t, a.view, 102, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_ENTER));
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr) && focused(&a, a.view));
+    /* Letters on a selected row search rows (type-ahead, owner: no type-to-edit); no editor opens. */
+    gates_u64 now = 9000;
+    gates_tree_set_clock(a.t, fake_now, fake_changed, &now);
+    type(a.t, "f1"); /* in the current column, File (where the editor last was) */
+    GT_ASSERT(gates_view_selected(a.t, a.view) == 101);
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr) && focused(&a, a.view));
+    free_app(&a);
+
+    /* With no editable text cell, Enter activates as before. */
+    nav = true;
+    make_app(&a, 3, false);
+    nav = false;
+    gates_tree_set_focus(a.t, a.view);
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN));
+    GT_ASSERT(key(a.t, GATES_KEY_ENTER));
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr));
+    dispatch(&a);
+    GT_ASSERT(count_kind(&a.rec, GATES_EVENT_ACTIVATED) == 1);
+    free_app(&a);
+
+    /* Without the flag nothing changes: Enter activates, Tab and Down in the editor as before. */
+    make_app(&a, 3, true);
+    gates_tree_set_focus(a.t, a.view);
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN));
+    GT_ASSERT(key(a.t, GATES_KEY_ENTER));
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr));
+    dispatch(&a);
+    GT_ASSERT(count_kind(&a.rec, GATES_EVENT_ACTIVATED) == 1);
+    GT_ASSERT_OK(gates_view_edit(a.t, a.view, 100, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_DOWN) || true);
+    GT_ASSERT(editing_at(&a, 100, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_LEFT) || true);
+    GT_ASSERT(key(a.t, GATES_KEY_LEFT) || true);
+    GT_ASSERT(editing_at(&a, 100, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_ENTER));
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr) && focused(&a, a.view));
+    GT_ASSERT_OK(gates_view_edit(a.t, a.view, 100, C_NAME));
+    GT_ASSERT(key(a.t, GATES_KEY_TAB));
+    GT_ASSERT(!gates_view_editing(a.t, a.view, nullptr, nullptr) && focused(&a, a.after));
     free_app(&a);
 }
 
@@ -1743,6 +1903,86 @@ static void test_column_menu(void) {
     GT_ASSERT(ca.live == 0);
 }
 
+/* -- the sort mark (0.16.0, T075) --------------------------------------------------------------- */
+
+/* The mark's rows in header cell hc: the widths of the 1-unit-high PANEL_FG rects at the cell's right
+ * end, top to bottom (0 when there is none). */
+static int mark_rows(app_t *a, gates_rect_t hc, gates_i32 widths[8]) {
+    gates_draw_list_t dl;
+    GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
+    layout(a->t);
+    GT_ASSERT_OK(gates_paint_tree(a->t, &dl, theme, be));
+    gates_color_t fg = gates_theme_color(theme, GATES_COLOR_PANEL_FG);
+    int n = 0;
+    for (gates_u32 i = 0; i < gates_draw_list_len(&dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(&dl, i);
+        if (c->kind == GATES_DRAW_RECT && c->rect.h == 1 && c->color.r == fg.r && c->color.g == fg.g &&
+            c->color.b == fg.b && c->rect.x > hc.x + hc.w / 2 && c->rect.x + c->rect.w <= hc.x + hc.w &&
+            c->rect.y >= hc.y && c->rect.y < hc.y + hc.h && n < 8) {
+            widths[n++] = c->rect.w;
+        }
+    }
+    gates_draw_list_deinit(&dl);
+    return n;
+}
+
+static void test_sort_mark(void) {
+    app_t a;
+    make_app(&a, 3, true);
+    gates_sort_dir_t dir = GATES_SORT_ASCENDING;
+    GT_ASSERT(gates_view_sort(a.t, a.view, &dir) == 0 && dir == GATES_SORT_NONE);
+    GT_ASSERT(gates_view_set_sort(a.t, a.view, 77, GATES_SORT_ASCENDING) == PROVEN_ERR_INVALID_ARG);
+    GT_ASSERT(gates_view_set_sort(a.t, a.view, C_NAME, (gates_sort_dir_t)7) == PROVEN_ERR_INVALID_ARG);
+    gates_rect_t hc = gates_view_part_rect(a.t, a.view, GATES_VIEW_PART_HEADER, 0);
+    gates_i32 w[8];
+    GT_ASSERT(mark_rows(&a, hc, w) == 0);
+    /* Ascending: a triangle pointing up (narrow on top). */
+    GT_ASSERT_OK(gates_view_set_sort(a.t, a.view, C_NAME, GATES_SORT_ASCENDING));
+    GT_ASSERT(gates_view_sort(a.t, a.view, &dir) == C_NAME && dir == GATES_SORT_ASCENDING);
+    GT_ASSERT(mark_rows(&a, hc, w) == 4 && w[0] == 1 && w[1] == 3 && w[3] == 7);
+    gates_access_info_t info;
+    GT_ASSERT_OK(gates_access_info(a.t, a.view, 0, &info));
+    GT_ASSERT(str_is(info.item_status, "Sorted by Name, ascending"));
+    /* Descending: pointing down. Another column moves the mark. */
+    GT_ASSERT_OK(gates_view_set_sort(a.t, a.view, C_NAME, GATES_SORT_DESCENDING));
+    GT_ASSERT(mark_rows(&a, hc, w) == 4 && w[0] == 7 && w[3] == 1);
+    GT_ASSERT_OK(gates_access_info(a.t, a.view, 0, &info));
+    GT_ASSERT(str_is(info.item_status, "Sorted by Name, descending"));
+    GT_ASSERT_OK(gates_view_set_sort(a.t, a.view, C_FILE, GATES_SORT_ASCENDING));
+    GT_ASSERT(mark_rows(&a, hc, w) == 0);
+    GT_ASSERT(mark_rows(&a, gates_view_part_rect(a.t, a.view, GATES_VIEW_PART_HEADER, 3), w) == 4);
+    /* A header click only asks; the mark stays until the program sets it. */
+    a.rec.n = 0;
+    click(a.t, at(hc, 10), 1);
+    dispatch(&a);
+    GT_ASSERT(count_kind(&a.rec, GATES_EVENT_SORT_REQUESTED) == 1 && a.rec.result[a.rec.n - 1] == C_NAME);
+    GT_ASSERT(gates_view_sort(a.t, a.view, nullptr) == C_FILE);
+    /* Saved on its own line; loaded back; a version without it skips the line. */
+    GT_ASSERT_OK(gates_node_set_automation_id(a.t, a.view, GATES_STR("files")));
+    char text[512];
+    gates_usize_t need = 0;
+    GT_ASSERT_OK(gates_state_save(a.t, (gates_u8 *)text, sizeof text - 1, &need));
+    text[need] = 0;
+    GT_ASSERT(strstr(text, "\nsort 4:a files\n") != nullptr);
+    /* Cleared: no mark, no status, no line. */
+    GT_ASSERT_OK(gates_view_set_sort(a.t, a.view, 0, GATES_SORT_ASCENDING));
+    GT_ASSERT(gates_view_sort(a.t, a.view, &dir) == 0 && dir == GATES_SORT_NONE);
+    GT_ASSERT(mark_rows(&a, gates_view_part_rect(a.t, a.view, GATES_VIEW_PART_HEADER, 3), w) == 0);
+    GT_ASSERT_OK(gates_access_info(a.t, a.view, 0, &info));
+    GT_ASSERT(info.item_status.size == 0);
+    char empty[512];
+    GT_ASSERT_OK(gates_state_save(a.t, (gates_u8 *)empty, sizeof empty - 1, &need));
+    empty[need] = 0;
+    GT_ASSERT(strstr(empty, "sort ") == nullptr);
+    gates_u32 applied = 0;
+    GT_ASSERT_OK(gates_state_load(a.t, (gates_str_t){ (const gates_u8 *)text, strlen(text) }, &applied));
+    GT_ASSERT(applied == 2 && gates_view_sort(a.t, a.view, &dir) == C_FILE && dir == GATES_SORT_ASCENDING);
+    const char *junk = "sort 99:a files\nsort 1:x files\nsort 1 files\nsort 0:a files\nsort :a files\n";
+    GT_ASSERT_OK(gates_state_load(a.t, (gates_str_t){ (const gates_u8 *)junk, strlen(junk) }, &applied));
+    GT_ASSERT(applied == 0 && gates_view_sort(a.t, a.view, nullptr) == C_FILE);
+    free_app(&a);
+}
+
 /* -- saved columns -------------------------------------------------------------------------- */
 
 static void test_column_state(void) {
@@ -2013,6 +2253,8 @@ int main(void) {
     test_f2_enter_escape();
     test_refusal();
     test_focus_leaving_commits();
+    test_cell_navigation();
+    test_sort_mark();
     test_double_click();
     test_checks();
     test_keyboard_extras();

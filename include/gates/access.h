@@ -154,6 +154,9 @@ typedef struct gates_access_info_t {
     /* A cell (0.10.0): its column among the shown ones, from 0; set_position
      * and set_size are its row's. */
     gates_u32 column;
+    /* What the node shows of its state beyond the above (0.16.0): a table's
+     * sort, "Sorted by Name, ascending" (UIA ItemStatus). Empty when none. */
+    gates_str_t item_status;
 } gates_access_info_t;
 
 /* Fills *out for (node, item). INVALID_ARG when the node is gone (a stale

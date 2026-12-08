@@ -104,7 +104,7 @@ int main(void) {
 - 목록에는 열이 없다. 묻는 칸은 열 0 이다.
 - 표에는 열(`gates_column_desc_t`: id, 이름, 너비, 최소 너비)이 있고 머리줄을 보일 수 있다. 머리
   칸을 누르면 열 id 와 함께 SORT_REQUESTED 가 온다. 응용이 줄을 정렬하고
-  `gates_view_model_changed` 를 부른다. 머리 칸의 가장자리를 끌면 열 너비가 바뀐다.
+  `gates_view_model_changed` 를 부르거나, 정렬기에 맡긴다(아래). 머리 칸의 가장자리를 끌면 열 너비가 바뀐다.
   `gates_view_set_column_hidden` 과 `gates_view_move_column` 으로 열을 고르고 순서를 정한다. 설명에
   `column_menu` 를 주면 머리줄을 오른쪽 단추로 누르거나(표에서는 Shift+F10) 열마다 체크 항목이 있는
   메뉴가 열리고, 마지막으로 보이는 열은 숨길 수 없다. gates/state.h 는 너비, 순서, 숨긴 열을 저장한다.
@@ -261,6 +261,136 @@ int main(void) {
     printf("refused empty name: editor %s\n", gates_view_editing(t, table, nullptr, nullptr) ? "still open" : "closed");
     press(t, GATES_KEY_ESCAPE);
     gates_tree_destroy(t);
+    return 0;
+}
+```
+
+## 표에 이어서 입력하기, 정렬하기
+
+스프레드시트처럼 사람이 채우는 표는 설명에 `cell_navigation` 을 준다(0.16.0). 선택한 줄에서 Enter 를
+누르면 F2 가 고칠 칸을 고치기 시작한다(그런 칸이 없으면 Enter 는 전처럼 줄을 실행한다). 글 칸을 고치는
+동안 Tab 과 Shift+Tab 은 확정하고 다음·이전 고칠 수 있는 글 칸을 고친다. 줄 끝을 넘으면 다음·이전 줄로,
+마지막 칸을 넘으면 표 밖으로 나간다. Enter 와 Shift+Enter, Down 과 Up 은 다음·이전 줄의 같은 열로
+간다. Left 와 Right 는 캐럿이 글의 처음이나 끝에 있을 때 옆 칸으로 간다. 옮길 때마다 먼저 확정하고,
+확정이 거절되면 아무것도 옮기지 않는다. 선택한 줄에서 친 글자는 여전히 줄을 찾고(글자 찾기), 체크 열은
+건너뛰며, Escape 는 전처럼 취소한다.
+
+머리줄은 줄이 어느 열로 정렬되었는지 보인다. `gates_view_set_sort` 는 그 머리 칸 끝에 작은 삼각형을
+그리고(오름차순이면 위를 가리킨다), 화면 낭독기는 이것을 표의 상태("Sorted by Price, ascending")로
+듣고, gates/state.h 가 저장한다. 표시일 뿐이다.
+
+정렬기(`gates_sorter_t`)는 프로그램 대신 정렬한다. 프로그램은 줄을 제 순서대로 두고 비교 함수를 준다.
+정렬기는 프로그램의 모델 앞에 놓이는 줄 모델이고, 뷰에는 이것을 묶는다. SORT_REQUESTED 를 모두
+`gates_view_apply_sort` 에 넘기면, 새 열은 오름차순으로, 같은 열은 방향을 뒤집어 정렬하고 표시를
+바꾼다. 정렬은 안정적이고, 선택한 항목과, 다중 선택 뷰라면 설명에 준 선택 저장소를 지킨다. 칸과 고치기는
+id 로 프로그램의 모델에 간다. 고쳐도 다시 정렬하지 않는다. 줄이 들어오거나 나가면
+`gates_sorter_base_changed` 를 부른다(그때까지 줄은 프로그램의 순서로 보이고, 줄 수가 바뀌었으면 선택
+저장소는 비워진다). gates/state.h 는 순서가 아니라 표시만 되살린다. 불러온 뒤에는 `gates_view_sort` 가
+돌려준 값으로 `gates_sorter_sort` 를 부른다. 정렬은 모든 줄을 훑는다. UI 스레드에서 약 n log n 번 비교하고
+줄마다 16 바이트를 쓰며, 메모리가 모자라면 아무것도 바뀌지 않는다. 트리와 로그는 이렇게 정렬할 수 없다.
+
+<!-- example: manual/examples/ex_05_sorter.c -->
+```c
+/* manual example (host): a price list sorted by the sorter and typed into with cell navigation.
+ * expect: by price: Kiwi Pear Apple Fig; descending: Fig Apple Pear Kiwi; typed: Fig=4 Apple=2 */
+#include <gates/gates.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { COL_NAME = 1, COL_PRICE = 2 };
+
+typedef struct fruit_t {
+    char name[16];
+    char price[8];
+} fruit_t;
+
+/* The program's rows, in its own order: id = row + 1. */
+static fruit_t fruit[] = { { "Apple", "3" }, { "Pear", "2" }, { "Kiwi", "1" }, { "Fig", "5" } };
+enum { N = 4 };
+
+static gates_u64 f_count(void *u) { (void)u; return N; }
+static gates_item_id_t f_id_at(void *u, gates_u64 row) { (void)u; return row < N ? row + 1 : 0; }
+static bool f_index_of(void *u, gates_item_id_t id, gates_u64 *row) {
+    (void)u;
+    if (id == 0 || id > N) return false;
+    *row = id - 1;
+    return true;
+}
+static gates_err_t f_cell(void *u, gates_item_id_t id, gates_column_id_t col, gates_cell_t *out) {
+    (void)u;
+    const char *s = col == COL_NAME ? fruit[id - 1].name : fruit[id - 1].price;
+    out->text = (gates_str_t){ .ptr = (const gates_u8 *)s, .size = strlen(s) };
+    return GATES_OK;
+}
+static gates_err_t f_set_cell(void *u, gates_item_id_t id, gates_column_id_t col, const gates_cell_t *value) {
+    (void)u;
+    char *to = col == COL_NAME ? fruit[id - 1].name : fruit[id - 1].price;
+    if (value->text.size == 0 || value->text.size >= sizeof fruit[0].price) return PROVEN_ERR_INVALID_ARG;
+    memcpy(to, value->text.ptr, value->text.size);
+    to[value->text.size] = 0;
+    return GATES_OK;
+}
+/* The sorter asks: does a come before b in ascending order? */
+static int by(void *u, gates_item_id_t a, gates_item_id_t b, gates_column_id_t col) {
+    (void)u;
+    if (col == COL_PRICE) return atoi(fruit[a - 1].price) - atoi(fruit[b - 1].price);
+    return strcmp(fruit[a - 1].name, fruit[b - 1].name);
+}
+
+static void print_order(const char *what, const gates_rows_model_t *shown) {
+    printf("%s:", what);
+    for (gates_u64 r = 0; r < shown->count(shown->user); r++) printf(" %s", fruit[shown->id_at(shown->user, r) - 1].name);
+}
+
+static void press(gates_tree_t *t, gates_key_t key) {
+    gates_key_event_t ev = { .key = key, .down = true };
+    (void)gates_input_key(t, &ev);
+    ev.down = false;
+    (void)gates_input_key(t, &ev);
+}
+
+int main(void) {
+    gates_tree_t *t = nullptr;
+    if (!gates_is_ok(gates_tree_create(&(gates_tree_desc_t){0}, &t))) return 1;
+    const gates_column_desc_t cols[] = {
+        { .id = COL_NAME, .label = GATES_STR_INIT("Fruit"), .width = 100 },
+        { .id = COL_PRICE, .label = GATES_STR_INIT("Price"), .width = 60, .editable = true },
+    };
+    gates_rows_model_t model = { .count = f_count, .id_at = f_id_at, .index_of = f_index_of,
+                                 .cell = f_cell, .set_cell = f_set_cell };
+    gates_sorter_t *sorter = nullptr;
+    gates_node_t table;
+    if (!gates_is_ok(gates_sorter_create(&(gates_sorter_desc_t){ .base = &model, .compare = by }, &sorter)) ||
+        !gates_is_ok(gates_view_create(t, gates_tree_root(t),
+                                       &(gates_view_desc_t){ .columns = cols, .column_count = 2, .header = true,
+                                                             .cell_navigation = true },
+                                       &table)) ||
+        !gates_is_ok(gates_view_set_model(t, table, gates_sorter_model(sorter))) ||
+        !gates_is_ok(gates_layout_run(t, (gates_size_t){ 240, 160 }, gates_text_backend_builtin()))) {
+        return 1;
+    }
+    const gates_rows_model_t *shown = gates_sorter_model(sorter);
+    /* What a click on "Price" does when the handler passes SORT_REQUESTED to gates_view_apply_sort:
+     * ascending first, the other way on the next click. */
+    gates_event_t click = { .kind = GATES_EVENT_SORT_REQUESTED, .source = table, .result = COL_PRICE };
+    (void)gates_view_apply_sort(t, &click, sorter);
+    print_order("by price", shown);
+    (void)gates_view_apply_sort(t, &click, sorter);
+    print_order("; descending", shown);
+
+    /* A person selects the first row and types: Enter edits the price, Enter again moves down. */
+    gates_tree_set_focus(t, table);
+    press(t, GATES_KEY_HOME);
+    press(t, GATES_KEY_ENTER);
+    (void)gates_input_char(t, '4');
+    press(t, GATES_KEY_ENTER);
+    (void)gates_input_char(t, '2');
+    press(t, GATES_KEY_ENTER);
+    printf("; typed: %s=%s %s=%s\n", fruit[3].name, fruit[3].price, fruit[0].name, fruit[0].price);
+    gates_tree_destroy(t);
+    gates_sorter_destroy(sorter);
     return 0;
 }
 ```

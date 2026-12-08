@@ -180,6 +180,27 @@ typedef struct gates_view_desc_t {
      * GATES_VIEW_COPY_MAX rows copy nothing and send GATES_EVENT_COPY_REQUESTED
      * instead. Not for logs. */
     bool multi_select;
+    /* Cell navigation (0.16.0), for tables a person types into. While a text
+     * cell is being edited:
+     *   Tab, Shift+Tab     commit, edit the next / previous editable text cell
+     *                      in the row (shown order); past the row's end the
+     *                      first one of the next row (before its start, the
+     *                      last one of the previous row); past the last row's
+     *                      last cell the focus moves on, as Tab does
+     *   Enter, Shift+Enter commit, edit the same column in the next / previous
+     *                      row (none there: commit only)
+     *   Down, Up           commit, edit the same column in the row below /
+     *                      above (none there: stay)
+     *   Left, Right        with the caret at the start / end of the text and no
+     *                      selection: commit, edit the editable text cell
+     *                      before / after in the row (none there: stay);
+     *                      otherwise they move the caret
+     * Moving selects the new row (SELECTION_CHANGED, origin USER) and makes
+     * its column current; a refused commit keeps the editor open and nothing
+     * moves; a composition takes the keys first. Not editing, Enter edits the
+     * selected row's cell that F2 edits; with none it activates. Check columns
+     * are passed over; letters keep searching rows (type-ahead). */
+    bool cell_navigation;
 } gates_view_desc_t;
 
 /* What a person asked of a multi-select view (ev->result of SELECT_REQUESTED;
@@ -241,6 +262,66 @@ bool gates_selection_range(const gates_selection_t *sel, gates_u32 index, gates_
 [[nodiscard]] gates_err_t gates_view_apply_selection(gates_tree_t *tree, const gates_event_t *ev,
                                                      gates_selection_t *sel);
 
+/* -- a sorter (0.16.0) -----------------------------------------------------------
+ *
+ * Sorting a table without writing it: the program keeps its rows in its own
+ * order and gives a compare function; the sorter is a rows model in front of
+ * the program's model that shows the rows in sorted order. Bind
+ * gates_sorter_model to the view and hand every SORT_REQUESTED to
+ * gates_view_apply_sort: a new column sorts ascending, the same column again
+ * flips the direction, and the header's sort mark follows (gates_view_set_sort).
+ *
+ * The sort is stable (equal rows keep the program's order) and walks every
+ * row: about n log2(n) compares on the calling thread, 16 bytes per row kept
+ * and 32 more while sorting. The selected item stays selected (by id). Cells
+ * and edits go to the program's model by id; an edit does not re-sort. After
+ * rows came or went (or values changed), call gates_sorter_base_changed.
+ * On NOMEM nothing changes: the old order, mark and selection stay.
+ *
+ * A multi-select view needs `selection`: the store then holds shown rows
+ * (answering next_selected for the view) and is carried across every sort;
+ * when the row count changes it cannot follow and is cleared (rows replaced
+ * with the count unchanged: the program clears it). Until the program calls
+ * gates_sorter_base_changed after rows came or went, the sorter shows them
+ * in the program's order. gates_state_load restores the mark only: sort with
+ * what gates_view_sort returns. Tree views and logs cannot be sorted
+ * (INVALID_ARG). */
+/* A sort direction (the sort mark below and the sorter). */
+typedef enum gates_sort_dir_t {
+    GATES_SORT_NONE = 0,
+    GATES_SORT_ASCENDING,
+    GATES_SORT_DESCENDING,
+} gates_sort_dir_t;
+typedef struct gates_sorter gates_sorter_t;
+/* <0, 0, >0 when row a comes before, with, after row b in ascending order. */
+typedef int (*gates_sort_compare_fn)(void *user, gates_item_id_t a, gates_item_id_t b, gates_column_id_t column);
+typedef struct gates_sorter_desc_t {
+    const gates_rows_model_t *base;  /* the program's model (copied; callbacks and user borrowed) */
+    gates_sort_compare_fn compare;
+    void *compare_user;
+    gates_selection_t *selection;    /* optional, borrowed: a multi-select view's store */
+    gates_allocator_t alloc;         /* {0} = the heap */
+} gates_sorter_desc_t;
+
+/* INVALID_ARG without base (count, id_at, index_of, cell) or compare. Starts unsorted. */
+[[nodiscard]] gates_err_t gates_sorter_create(const gates_sorter_desc_t *desc, gates_sorter_t **out);
+void gates_sorter_destroy(gates_sorter_t *sorter);
+/* The model to bind to the view; it lives as long as the sorter. */
+const gates_rows_model_t *gates_sorter_model(gates_sorter_t *sorter);
+/* The sorted column (0 = the program's order) and, optionally, its direction. */
+gates_column_id_t gates_sorter_column(const gates_sorter_t *sorter, gates_sort_dir_t *dir);
+/* Sorts by column (0 or GATES_SORT_NONE: back to the program's order), sets
+ * the view's sort mark and calls gates_view_model_changed. INVALID_ARG when
+ * the view is not bound to this sorter's model, is a tree or log, or has no
+ * such column. */
+[[nodiscard]] gates_err_t gates_sorter_sort(gates_tree_t *tree, gates_node_t view, gates_sorter_t *sorter,
+                                            gates_column_id_t column, gates_sort_dir_t dir);
+/* Handles a SORT_REQUESTED event: ascending for a new column, the other
+ * direction for the sorted one. INVALID_ARG for another event. */
+[[nodiscard]] gates_err_t gates_view_apply_sort(gates_tree_t *tree, const gates_event_t *ev, gates_sorter_t *sorter);
+/* The program's rows changed: sorts again by the same column and tells the view. */
+[[nodiscard]] gates_err_t gates_sorter_base_changed(gates_tree_t *tree, gates_node_t view, gates_sorter_t *sorter);
+
 /* INVALID_ARG for bad columns (id 0, duplicates); nothing is left on failure.
  * A multi-select view refuses a model without next_selected (set_model). */
 [[nodiscard]] gates_err_t gates_view_create(gates_tree_t *tree, gates_node_t parent,
@@ -287,6 +368,19 @@ bool gates_view_column_hidden(const gates_tree_t *tree, gates_node_t view, gates
                                                  gates_column_id_t column, gates_u32 position);
 /* The column at `position`, or 0 past the end. */
 gates_column_id_t gates_view_column_at(const gates_tree_t *tree, gates_node_t view, gates_u32 position);
+
+/* The sort mark (0.16.0). A table shows which column its rows are sorted by:
+ * a small triangle at the right end of that header cell, pointing up for
+ * ascending, in the header's text colour. One column at a time; column 0 or
+ * GATES_SORT_NONE clears it. Assistive technology reads it as the table's
+ * item status ("Sorted by Name, ascending"). gates_state saves and loads it.
+ * It is only a mark: the rows keep the model's order (a sorter, below, or the
+ * program sorts them), and a header click still only sends SORT_REQUESTED. */
+/* INVALID_ARG for a column the view does not have or an unknown direction. */
+[[nodiscard]] gates_err_t gates_view_set_sort(gates_tree_t *tree, gates_node_t view, gates_column_id_t column,
+                                              gates_sort_dir_t dir);
+/* The sorted column (0 = none) and, optionally, its direction. */
+gates_column_id_t gates_view_sort(const gates_tree_t *tree, gates_node_t view, gates_sort_dir_t *dir);
 /* Opens the header menu at `at` (window coordinates), as a right press on the
  * header would; INVALID_ARG without column_menu. For a "Columns" command. */
 [[nodiscard]] gates_err_t gates_view_open_column_menu(gates_tree_t *tree, gates_node_t view,

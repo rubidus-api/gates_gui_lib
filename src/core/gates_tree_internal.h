@@ -761,6 +761,14 @@ bool gates_i_view_key(gates_tree_t *tree, gates_u32 idx, const gates_key_event_t
 bool gates_i_view_char(gates_tree_t *tree, gates_u32 idx, gates_str_t ch);
 /* Left press on the view (true: taken, possibly starting a drag). */
 bool gates_i_view_multi(const gates_tree_t *tree, gates_u32 idx);
+/* The sort as assistive technology reads it ("Sorted by Name, ascending"), or empty (0.16.0). */
+gates_str_t gates_i_view_sort_status(const gates_tree_t *tree, gates_u32 idx);
+/* The view is a table or list (not a tree or log) bound to a model whose user is `user` (0.16.0). */
+bool gates_i_view_sortable_by(const gates_tree_t *tree, gates_node_t view, const void *user);
+/* Moves every selected row r below n to map(ctx, r) (rows mapped to n or past are dropped), whole
+ * or (NOMEM) not at all; O(selected rows + n) (0.16.0, the sorter). */
+gates_err_t gates_i_selection_remap(gates_selection_t *sel, gates_u64 n, gates_u64 (*map)(void *ctx, gates_u64 row),
+                                    void *ctx);
 gates_err_t gates_i_view_set_item_selected(gates_tree_t *tree, gates_u32 idx, gates_item_id_t id, bool selected);
 /* The pointer's shape over a view / an editor (0.13.0): column edges, text. */
 gates_cursor_t gates_i_view_cursor(gates_tree_t *tree, gates_u32 idx, gates_point_t p);
@@ -1106,5 +1114,12 @@ gates_i32 gates_i_hscroll_clamp(const gates_tree_t *tree, gates_u32 idx, gates_i
 
 /* Text area inside a textbox's border and padding (empty for other kinds). */
 gates_rect_t gates_i_textbox_inner(const gates_tree_t *tree, gates_u32 idx);
+
+/* gates_access.c: background and text of a focused button, choice or toolbar button. */
+/* A focused button, choice or toolbar button draws its ring one unit thicker than the theme's
+ * focus_width (they have the padding for it; rows and boxes whose content meets the edge keep the
+ * theme's width). */
+static inline gates_i32 gates_i_button_ring(const gates_theme_t *t) { return gates_theme_focus_width(t) + 1; }
+void gates_i_focus_fill(const gates_theme_t *t, gates_color_t *bg, gates_color_t *fg);
 
 #endif /* GATES_TREE_INTERNAL_H */

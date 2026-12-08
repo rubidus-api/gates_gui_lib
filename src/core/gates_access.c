@@ -1161,6 +1161,11 @@ gates_err_t gates_access_info(gates_tree_t *tree, gates_node_t node, gates_u64 i
             actions |= GATES_ACCESS_SCROLL; /* up and down, or sideways (0.10.0) */
         }
         if (gates_i_view_multi(tree, idx)) states |= GATES_ACCESS_MULTISELECT; /* 0.9.0 */
+        gates_str_t status = gates_i_view_sort_status(tree, idx); /* 0.16.0 */
+        if (status.size > 0) {
+            gates_u32 s0 = put(&b, status);
+            bind(&b, &out->item_status, s0, status.size);
+        }
         if (gates_i_view_kind(tree, idx) == GATES_I_VIEW_TABLE) {
             gates_i_view_item_t it = {0};
             gates_item_id_t first = gates_i_view_item_at(tree, idx, 0);
@@ -1370,6 +1375,28 @@ static bool enough(gates_color_t a, gates_color_t b, gates_u32 ratio_x10) {
     gates_u64 hi = la > lb ? la : lb, lo = la > lb ? lb : la;
     gates_u64 off = 3277; /* 0.05 of 65535 */
     return (hi + off) * 10 >= ratio_x10 * (lo + off);
+}
+
+/* The look of a focused button-like control (owner 2026-12-06: focus shows plainly, not by the
+ * ring alone): the control background with a fifth of the focus ring's colour, the control's text.
+ * A theme that does not show state by background (hover = the control background, as high contrast
+ * does with system colours) takes the selection pair, and so does a mix under 4.5:1 for the text. */
+void gates_i_focus_fill(const gates_theme_t *t, gates_color_t *bg, gates_color_t *fg) {
+    gates_color_t base = gates_theme_color(t, GATES_COLOR_CONTROL_BG);
+    gates_color_t ring = gates_theme_color(t, GATES_COLOR_FOCUS_RING);
+    gates_color_t hover = gates_theme_color(t, GATES_COLOR_CONTROL_HOVER_BG);
+    gates_color_t text = gates_theme_color(t, GATES_COLOR_CONTROL_FG);
+    gates_color_t mix = { (gates_u8)((base.r * 4 + ring.r) / 5), (gates_u8)((base.g * 4 + ring.g) / 5),
+                          (gates_u8)((base.b * 4 + ring.b) / 5), 255 };
+    bool by_bg = hover.r != base.r || hover.g != base.g || hover.b != base.b;
+    bool moved = mix.r != base.r || mix.g != base.g || mix.b != base.b;
+    if (by_bg && moved && enough(text, mix, 45)) {
+        *bg = mix;
+        *fg = text;
+    } else {
+        *bg = gates_theme_color(t, GATES_COLOR_SELECTION_BG);
+        *fg = gates_theme_color(t, GATES_COLOR_SELECTION_FG);
+    }
 }
 
 typedef struct issues_t {

@@ -5,6 +5,7 @@
 #include <gates/view.h>
 #include "gates_tree_internal.h"
 #include <proven/heap.h>
+#include <string.h>
 
 struct gates_selection {
     gates_allocator_t alloc;
@@ -276,4 +277,63 @@ gates_err_t gates_view_apply_selection(gates_tree_t *tree, const gates_event_t *
     gates_err_t err = gates_selection_apply(sel, (gates_select_request_t)ev->result, target, anchor, count);
     if (!gates_is_ok(err)) return err;
     return gates_view_model_changed(tree, ev->source);
+}
+
+gates_err_t gates_i_selection_remap(gates_selection_t *s, gates_u64 n, gates_u64 (*map)(void *ctx, gates_u64 row),
+                                    void *ctx) {
+    if (s->n == 0) return GATES_OK;
+    gates_allocator_t a = s->alloc;
+    gates_u8 *bits = nullptr;
+    if (n > 0) {
+        proven_result_mem_mut_t rb = a.alloc_fn(a.ctx, (gates_usize_t)((n + 7) / 8), 1);
+        if (!proven_is_ok(rb.err)) return rb.err;
+        bits = (gates_u8 *)rb.value.ptr;
+        memset(bits, 0, (gates_usize_t)((n + 7) / 8));
+    }
+    for (gates_u32 i = 0; i < s->n; i++) {
+        for (gates_u64 r = s->lo[i]; r <= s->hi[i] && r < n; r++) {
+            gates_u64 m = map(ctx, r);
+            if (m < n) bits[m / 8] |= (gates_u8)(1u << (m % 8));
+        }
+    }
+    gates_u64 ranges = 0;
+    for (gates_u64 r = 0; r < n; r++) {
+        bool on = (bits[r / 8] >> (r % 8)) & 1u;
+        bool before = r > 0 && ((bits[(r - 1) / 8] >> ((r - 1) % 8)) & 1u);
+        if (on && !before) ranges++;
+    }
+    if (ranges > UINT32_MAX / 2u) {
+        a.free_fn(a.ctx, bits);
+        return PROVEN_ERR_OVERFLOW;
+    }
+    gates_u32 cap = ranges > 0 ? (gates_u32)ranges : 1u;
+    proven_result_mem_mut_t rl = a.alloc_fn(a.ctx, (gates_usize_t)cap * sizeof(gates_u64), alignof(gates_u64));
+    proven_result_mem_mut_t rh = proven_is_ok(rl.err)
+                                     ? a.alloc_fn(a.ctx, (gates_usize_t)cap * sizeof(gates_u64), alignof(gates_u64))
+                                     : rl;
+    if (!proven_is_ok(rl.err) || !proven_is_ok(rh.err)) {
+        if (proven_is_ok(rl.err)) a.free_fn(a.ctx, rl.value.ptr);
+        if (bits != nullptr) a.free_fn(a.ctx, bits);
+        return proven_is_ok(rl.err) ? rh.err : rl.err;
+    }
+    gates_u64 *lo = (gates_u64 *)rl.value.ptr, *hi = (gates_u64 *)rh.value.ptr;
+    gates_u32 k = 0;
+    for (gates_u64 r = 0; r < n; r++) {
+        if (!((bits[r / 8] >> (r % 8)) & 1u)) continue;
+        if (k > 0 && hi[k - 1] + 1 == r) {
+            hi[k - 1] = r;
+        } else {
+            lo[k] = r;
+            hi[k] = r;
+            k++;
+        }
+    }
+    if (bits != nullptr) a.free_fn(a.ctx, bits);
+    if (s->lo != nullptr) a.free_fn(a.ctx, s->lo);
+    if (s->hi != nullptr) a.free_fn(a.ctx, s->hi);
+    s->lo = lo;
+    s->hi = hi;
+    s->n = k;
+    s->cap = cap;
+    return GATES_OK;
 }

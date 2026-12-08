@@ -281,7 +281,13 @@ gates_err_t gates_i_toolbar_paint(const gates_tree_t *tree, gates_u32 idx, gates
         bool checked = c != nullptr && c->checked;
         bool down = (tree->pressed == idx && tb->press == (gates_i32)k) || checked;
         bool hot = tb->hover == (gates_i32)k && enabled;
-        if (down || hot) {
+        bool ringed = stop == (gates_i32)k;
+        gates_color_t fg = gates_theme_color(theme, enabled ? GATES_COLOR_CONTROL_FG : GATES_COLOR_CONTROL_DISABLED_FG);
+        if (ringed && !down) { /* the keyboard's button is filled, as a focused button is */
+            gates_color_t fill;
+            gates_i_focus_fill(theme, &fill, &fg);
+            err = gates_draw_rect(dl, er, fill);
+        } else if (down || hot) {
             err = gates_draw_rect(dl, er, gates_theme_color(theme, down ? GATES_COLOR_CONTROL_PRESSED_BG
                                                                          : GATES_COLOR_CONTROL_HOVER_BG));
         }
@@ -292,7 +298,6 @@ gates_err_t gates_i_toolbar_paint(const gates_tree_t *tree, gates_u32 idx, gates
         }
         gates_str_t label = more ? MORE : c != nullptr ? (gates_str_t){ .ptr = c->label, .size = c->label_len }
                                                        : (gates_str_t){0};
-        gates_color_t fg = gates_theme_color(theme, enabled ? GATES_COLOR_CONTROL_FG : GATES_COLOR_CONTROL_DISABLED_FG);
         bool icon = !more && c != nullptr && gates_tree_image(tree, c->icon) != nullptr;
         gates_rect_t tr = { er.x + TB_PAD_X, er.y + (er.h - m.line_height) / 2, 0, m.line_height };
         if (gates_is_ok(err) && icon) {
@@ -306,8 +311,8 @@ gates_err_t gates_i_toolbar_paint(const gates_tree_t *tree, gates_u32 idx, gates
                                          label, font, fg)
                        : gates_i_mn_draw(dl, text, tr, label, font, fg, false);
         }
-        if (gates_is_ok(err) && stop == (gates_i32)k) {
-            err = gates_draw_border(dl, er, gates_theme_focus_width(theme),
+        if (gates_is_ok(err) && ringed) {
+            err = gates_draw_border(dl, er, gates_i_button_ring(theme),
                                     gates_theme_color(theme, GATES_COLOR_FOCUS_RING));
         }
     }

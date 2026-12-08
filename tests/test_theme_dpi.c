@@ -138,7 +138,7 @@ static void test_cues(void) {
             gates_draw_list_t dl;
             GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
             GT_ASSERT_OK(gates_paint_tree(t, &dl, th, be));
-            GT_ASSERT(border(&dl, gates_node_layout_rect(t, targets[i]), fw, ring));
+            GT_ASSERT(border(&dl, gates_node_layout_rect(t, targets[i]), i == 0 ? fw + 1 : fw, ring));
             gates_draw_list_deinit(&dl);
         }
         /* An invalid box: a thicker error border, with or without focus. */

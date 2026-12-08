@@ -14,6 +14,7 @@
 #include <string.h>
 
 #define VIEW_ROW_PAD 4           /* row height = line height + this */
+#define VIEW_SORT_W 7            /* the sort mark's width (0.16.0) */
 #define VIEW_CELL_PAD 4          /* text inset inside a cell */
 #define VIEW_EDGE 3              /* header edge grab distance for resizing */
 #define VIEW_WHEEL_ROWS 3
@@ -89,6 +90,11 @@ struct gates_i_view {
     /* 0.9.0: multi-selection - the model owns it; the view keeps where a range starts. */
     bool multi;
     gates_item_id_t anchor;
+    bool cell_nav;               /* 0.16.0: keys move the editor between cells */
+    gates_column_id_t sort_col;  /* 0.16.0: the sort mark (0 = none) */
+    gates_sort_dir_t sort_dir;
+    gates_u8 sort_status[96];    /* "Sorted by <label>, ascending" */
+    gates_u32 sort_status_len;
 };
 
 typedef struct view_geom_t {
@@ -324,6 +330,7 @@ gates_err_t gates_view_create(gates_tree_t *tree, gates_node_t parent, const gat
     v->editor = GATES_NONE;
     v->column_menu = desc->column_menu && desc->column_count > 0;
     v->multi = desc->multi_select;
+    v->cell_nav = desc->cell_navigation;
     bool wants_editor = false;
     gates_err_t err = GATES_OK;
     if (desc->column_count > 0) {
@@ -629,6 +636,20 @@ static gates_err_t paint_mark(gates_draw_list_t *dl, gates_i32 col_x, gates_i32 
     return GATES_OK;
 }
 
+/* The sort mark (0.16.0): a triangle VIEW_SORT_W wide at the header cell's right end, pointing up
+ * for ascending; drawn with rects, so it needs no glyph and shows in every theme. */
+static gates_err_t paint_sort_mark(gates_draw_list_t *dl, gates_rect_t hc, gates_sort_dir_t dir, gates_color_t color) {
+    gates_i32 rows = (VIEW_SORT_W + 1) / 2;
+    gates_i32 x = hc.x + hc.w - 1 - VIEW_CELL_PAD - VIEW_SORT_W;
+    gates_i32 y = hc.y + (hc.h - rows) / 2;
+    for (gates_i32 k = 0; k < rows; k++) {
+        gates_i32 half = dir == GATES_SORT_ASCENDING ? k : rows - 1 - k; /* the row's half width */
+        gates_err_t err = gates_draw_rect(dl, (gates_rect_t){ x + rows - 1 - half, y + k, 2 * half + 1, 1 }, color);
+        if (!gates_is_ok(err)) return err;
+    }
+    return GATES_OK;
+}
+
 /* -- measure and paint ----------------------------------------------------------------------- */
 
 gates_size_t gates_i_view_measure(const gates_tree_t *tree, const gates_node_slot_t *s,
@@ -665,10 +686,13 @@ gates_err_t gates_i_view_paint(const gates_tree_t *tree, gates_u32 idx, gates_dr
             gates_rect_t hc = { col_left(v, &g, c), g.header.y, v->cols[c].width, g.header.h };
             TRY_DRAW(gates_draw_rect(dl, (gates_rect_t){ hc.x + hc.w - 1, hc.y, 1, hc.h },
                                      gates_theme_color(theme, GATES_COLOR_CONTROL_BORDER)));
+            bool sorted = v->sort_col != 0 && v->cols[c].id == v->sort_col;
+            if (sorted) TRY_DRAW(paint_sort_mark(dl, hc, v->sort_dir, gates_theme_color(theme, GATES_COLOR_PANEL_FG)));
             if (v->cols[c].label_len > 0) {
                 TRY_DRAW(gates_draw_text(dl, (gates_rect_t){ hc.x + VIEW_CELL_PAD,
                                                              hc.y + (hc.h - m.line_height) / 2,
-                                                             hc.w - 2 * VIEW_CELL_PAD, m.line_height },
+                                                             hc.w - 2 * VIEW_CELL_PAD - (sorted ? VIEW_SORT_W + VIEW_CELL_PAD : 0),
+                                                             m.line_height },
                                          (gates_str_t){ .ptr = v->cols[c].label,
                                                         .size = v->cols[c].label_len },
                                          font, gates_theme_color(theme, GATES_COLOR_PANEL_FG)));
@@ -1082,12 +1106,106 @@ void gates_i_view_cancel_edit(gates_tree_t *tree, gates_u32 idx) {
     if (v != nullptr) (void)end_edit(tree, idx, v, false, false);
 }
 
+static gates_err_t begin_edit(gates_tree_t *tree, gates_u32 idx, struct gates_i_view *v, gates_item_id_t id,
+                              gates_i32 c);
+
+/* -- cell navigation (0.16.0) ------------------------------------------------------------------- */
+
+/* The editable text cell after (back: before) column position c among the shown columns, or from
+ * the first (back: the last) when c < 0; -1 when there is none. */
+static gates_i32 text_cell_beside(const struct gates_i_view *v, gates_i32 c, bool back) {
+    gates_i32 n = (gates_i32)nvisible(v);
+    gates_i32 at = back ? n : -1;
+    for (gates_i32 k = 0; c >= 0 && k < n; k++) {
+        if (visible_at(v, (gates_u32)k) == c) at = k;
+    }
+    for (gates_i32 k = back ? at - 1 : at + 1; k >= 0 && k < n; k += back ? -1 : 1) {
+        gates_i32 p = visible_at(v, (gates_u32)k);
+        if (can_edit(v, p, true)) return p;
+    }
+    return -1;
+}
+
+/* The row next to `row` (back: before it), or 0 when there is none. */
+static gates_item_id_t row_beside(const struct gates_i_view *v, gates_u64 row, gates_u64 count, bool back) {
+    if (back ? row == 0 : row + 1 >= count) return 0;
+    return v->model.id_at(v->model.user, back ? row - 1 : row + 1);
+}
+
+/* A key in the open editor of a view with cell navigation; true when it was used. The target is
+ * chosen before the commit (ids stay when set_cell reorders rows); a refused commit moves nothing. */
+static bool cell_key(gates_tree_t *tree, gates_u32 idx, struct gates_i_view *v, const gates_widget_state_t *bs,
+                     const gates_key_event_t *ev) {
+    gates_i32 c = col_pos(v, v->edit_col);
+    gates_u64 row = 0;
+    if (c < 0 || !v->model.index_of(v->model.user, v->edit_id, &row)) return false;
+    view_geom_t g;
+    geom_now(tree, idx, v, &g);
+    gates_item_id_t to_id = 0;
+    gates_i32 to_c = c;
+    bool leave = false; /* Tab past the last cell (Shift+Tab before the first): the focus moves on */
+    switch (ev->key) {
+    case GATES_KEY_TAB:
+        to_id = v->edit_id;
+        to_c = text_cell_beside(v, c, ev->shift);
+        if (to_c < 0) {
+            to_id = row_beside(v, row, g.count, ev->shift);
+            to_c = to_id != 0 ? text_cell_beside(v, -1, ev->shift) : -1;
+            leave = to_id == 0;
+        }
+        break;
+    case GATES_KEY_ENTER:
+        to_id = row_beside(v, row, g.count, ev->shift);
+        if (to_id == 0) return false; /* the last row: commit only, as without cell navigation */
+        break;
+    case GATES_KEY_DOWN:
+    case GATES_KEY_UP:
+        if (ev->shift) return false;
+        to_id = row_beside(v, row, g.count, ev->key == GATES_KEY_UP);
+        if (to_id == 0) return true; /* none there: stay */
+        break;
+    case GATES_KEY_LEFT:
+    case GATES_KEY_RIGHT: {
+        bool left = ev->key == GATES_KEY_LEFT;
+        if (ev->shift || gates_text_edit_has_selection(bs->edit)) return false;
+        gates_u32 caret = gates_text_edit_caret(bs->edit);
+        if (left ? caret != 0 : caret != gates_text_edit_text(bs->edit).size) return false; /* the caret moves */
+        to_id = v->edit_id;
+        to_c = text_cell_beside(v, c, left);
+        if (to_c < 0) return true; /* none there: stay */
+        break;
+    }
+    default:
+        return false;
+    }
+    gates_err_t err = end_edit(tree, idx, v, true, false);
+    if (!gates_is_ok(err)) { /* refused: the editor stays open, marked invalid */
+        if (err == PROVEN_ERR_NOMEM) tree->input_error = err;
+        return true;
+    }
+    if (leave) {
+        (void)gates_tree_focus_next(tree, ev->shift);
+        return true;
+    }
+    gates_u64 to_row = 0;
+    if (to_id == 0 || to_c < 0 || !v->model.index_of(v->model.user, to_id, &to_row)) return true; /* gone */
+    geom_now(tree, idx, v, &g);
+    gates_item_id_t was = v->sel;
+    pick(tree, idx, v, &g, to_row);
+    moved(tree, idx, v, was, false, false);
+    v->cur_col = v->cols[to_c].id;
+    err = begin_edit(tree, idx, v, to_id, to_c);
+    if (err == PROVEN_ERR_NOMEM) tree->input_error = err;
+    return true;
+}
+
 /* Enter commits (a refusal keeps the editor, marked invalid), Escape cancels. */
 bool gates_i_view_editor_key(gates_tree_t *tree, gates_u32 idx, const gates_key_event_t *ev) {
     struct gates_i_view *v = view_at(tree, idx);
     if (v == nullptr || !v->editing || ev->ctrl || ev->alt) return false;
     const gates_widget_state_t *bs = gates_i_state(tree, gates_i_slot(tree, v->editor)->state_index);
     if (gates_text_edit_preedit(bs->edit).size > 0) return false; /* the composition first */
+    if (v->cell_nav && cell_key(tree, idx, v, bs, ev)) return true;
     if (ev->key == GATES_KEY_ENTER) {
         gates_err_t err = end_edit(tree, idx, v, true, false);
         if (err == PROVEN_ERR_NOMEM) tree->input_error = err;
@@ -1389,6 +1507,11 @@ bool gates_i_view_key(gates_tree_t *tree, gates_u32 idx, const gates_key_event_t
     gates_i32 step = VIEW_STEP_CELLS * gates_i_adv(tree, idx);
     switch (ev->key) {
     case GATES_KEY_ENTER:
+        if (v->cell_nav && !ev->shift && v->sel != 0 && key_col(v, true) >= 0) { /* 0.16.0: Enter edits */
+            gates_err_t err = begin_edit(tree, idx, v, v->sel, key_col(v, true));
+            if (err == PROVEN_ERR_NOMEM) tree->input_error = err;
+            return true;
+        }
         activate(tree, idx, v);
         return true; /* never falls through to a default command */
     case GATES_KEY_F2: {
@@ -2441,4 +2564,50 @@ bool gates_i_view_context(gates_tree_t *tree, gates_u32 idx, gates_point_t p) {
     gates_err_t err = gates_view_open_column_menu(tree, v->self, p, nullptr);
     if (!gates_is_ok(err)) tree->input_error = err;
     return true;
+}
+
+/* -- the sort mark (0.16.0) --------------------------------------------------------------------- */
+
+gates_err_t gates_view_set_sort(gates_tree_t *tree, gates_node_t view, gates_column_id_t column, gates_sort_dir_t dir) {
+    struct gates_i_view *v = view_of(tree, view);
+    if (v == nullptr || (gates_u32)dir > GATES_SORT_DESCENDING) return PROVEN_ERR_INVALID_ARG;
+    if (column == 0 || dir == GATES_SORT_NONE) {
+        column = 0;
+        dir = GATES_SORT_NONE;
+    }
+    gates_i32 c = column != 0 ? col_pos(v, column) : -1;
+    if (column != 0 && c < 0) return PROVEN_ERR_INVALID_ARG;
+    v->sort_col = column;
+    v->sort_dir = dir;
+    v->sort_status_len = 0;
+    if (c >= 0) {
+        static const char by[] = "Sorted by ";
+        const char *how = dir == GATES_SORT_ASCENDING ? ", ascending" : ", descending";
+        gates_u32 hn = (gates_u32)strlen(how), cap = (gates_u32)sizeof v->sort_status;
+        gates_u32 ln = v->cols[c].label_len;
+        if (sizeof by - 1 + ln + hn > cap) ln = cap - (gates_u32)(sizeof by - 1) - hn;
+        while (ln > 0 && ln < v->cols[c].label_len && (v->cols[c].label[ln] & 0xC0) == 0x80) ln--; /* whole characters */
+        memcpy(v->sort_status, by, sizeof by - 1);
+        memcpy(v->sort_status + sizeof by - 1, v->cols[c].label, ln);
+        memcpy(v->sort_status + sizeof by - 1 + ln, how, hn);
+        v->sort_status_len = (gates_u32)(sizeof by - 1) + ln + hn;
+    }
+    gates_i_mark_dirty(tree, view.index, GATES_DIRTY_PAINT);
+    return GATES_OK;
+}
+
+gates_column_id_t gates_view_sort(const gates_tree_t *tree, gates_node_t view, gates_sort_dir_t *dir) {
+    const struct gates_i_view *v = view_of(tree, view);
+    if (dir != nullptr) *dir = v != nullptr ? v->sort_dir : GATES_SORT_NONE;
+    return v != nullptr ? v->sort_col : 0;
+}
+
+gates_str_t gates_i_view_sort_status(const gates_tree_t *tree, gates_u32 idx) {
+    const struct gates_i_view *v = view_at(tree, idx);
+    return v != nullptr ? (gates_str_t){ .ptr = v->sort_status, .size = v->sort_status_len } : (gates_str_t){0};
+}
+
+bool gates_i_view_sortable_by(const gates_tree_t *tree, gates_node_t view, const void *user) {
+    const struct gates_i_view *v = view_of(tree, view);
+    return v != nullptr && !v->tree && v->log == nullptr && v->has_model && v->model.user == user;
 }

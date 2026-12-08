@@ -425,16 +425,20 @@ static gates_err_t paint_choice(const gates_tree_t *tree, gates_u32 idx, gates_d
                              : pressed ? GATES_COLOR_CONTROL_PRESSED_BG
                              : hovered ? GATES_COLOR_CONTROL_HOVER_BG
                                        : GATES_COLOR_CONTROL_BG;
-    gates_err_t err = gates_draw_rect(dl, r, gates_theme_color(theme, bg));
+    gates_color_t fill = gates_theme_color(theme, bg);
+    gates_color_t fg = gates_theme_color(theme, inert ? GATES_COLOR_CONTROL_DISABLED_FG
+                                                      : GATES_COLOR_CONTROL_FG);
+    if (tree->focus == idx && !inert && !pressed) { /* focus is filled, as on a button */
+        gates_i_focus_fill(theme, &fill, &fg);
+    }
+    gates_err_t err = gates_draw_rect(dl, r, fill);
     if (gates_is_ok(err)) {
-        err = gates_draw_border(dl, r, tree->focus == idx ? gates_theme_focus_width(theme)
+        err = gates_draw_border(dl, r, tree->focus == idx ? gates_i_button_ring(theme)
                                                           : GATES_TEXTBOX_BORDER,
                                 gates_theme_color(theme, tree->focus == idx
                                                              ? GATES_COLOR_FOCUS_RING
                                                              : GATES_COLOR_CONTROL_BORDER));
     }
-    gates_color_t fg = gates_theme_color(theme, inert ? GATES_COLOR_CONTROL_DISABLED_FG
-                                                      : GATES_COLOR_CONTROL_FG);
     gates_i32 inset_x = GATES_TEXTBOX_PAD_X + GATES_TEXTBOX_BORDER;
     const gates_i_option_t *o = gates_i_option_find(st, st->opt_sel);
     if (gates_is_ok(err) && o != nullptr && o->label_len > 0) {

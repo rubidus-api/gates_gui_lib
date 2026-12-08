@@ -3,6 +3,7 @@
 #include <gates/state.h>
 #include <gates/layout.h>
 #include <gates/frame.h>
+#include <gates/view.h>
 #include "gates_tree_internal.h"
 
 #include <string.h>
@@ -87,6 +88,15 @@ gates_err_t gates_state_save(const gates_tree_t *tree, gates_u8 *buf, gates_usiz
             put(&o, " ", 1);
             put(&o, (const char *)p->id, p->id_len);
             put(&o, "\n", 1);
+            gates_sort_dir_t dir = GATES_SORT_NONE;
+            gates_column_id_t sorted = s->kind == GATES_NODE_VIEW ? gates_view_sort(tree, n, &dir) : 0;
+            if (sorted != 0) { /* its own line (0.16.0): older versions skip it */
+                put(&o, "sort ", 5);
+                put_num(&o, (gates_i64)sorted);
+                put(&o, dir == GATES_SORT_ASCENDING ? ":a " : ":d ", 3);
+                put(&o, (const char *)p->id, p->id_len);
+                put(&o, "\n", 1);
+            }
         }
         *needed = o.len;
         if (pass == 0) {
@@ -133,6 +143,15 @@ static bool apply(gates_tree_t *tree, const gates_u8 *line, gates_usize_t n) {
     gates_usize_t kn = a, vn = b - a - 1, in = n - b - 1;
     gates_u32 idx = find_id(tree, id, in);
     if (idx == GATES_NONE) return false;
+    if (word_is(kind, kn, "sort")) { /* "sort <column>:a|d <id>" (0.16.0) */
+        gates_i32 col = 0;
+        if (gates_i_slot(tree, idx)->kind != GATES_NODE_VIEW || vn < 3 || val[vn - 2] != ':' ||
+            (val[vn - 1] != 'a' && val[vn - 1] != 'd') || !parse_num(val, vn - 2, &col) || col == 0) {
+            return false;
+        }
+        return gates_is_ok(gates_view_set_sort(tree, gates_i_handle(tree, idx), (gates_column_id_t)col,
+                                               val[vn - 1] == 'a' ? GATES_SORT_ASCENDING : GATES_SORT_DESCENDING));
+    }
     const char *have = kind_of(tree, idx);
     if (have == nullptr || !word_is(kind, kn, have)) return false;
     gates_node_slot_t *s = gates_i_slot(tree, idx);

@@ -82,9 +82,15 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
                                  : pressed ? GATES_COLOR_CONTROL_PRESSED_BG
                                  : hovered ? GATES_COLOR_CONTROL_HOVER_BG
                                            : GATES_COLOR_CONTROL_BG;
-        emit(ctx, gates_draw_rect(ctx->dl, r, gates_theme_color(ctx->theme, bg)));
+        gates_color_t fill = gates_theme_color(ctx->theme, bg);
+        gates_color_t text_fg = gates_theme_color(ctx->theme, disabled ? GATES_COLOR_CONTROL_DISABLED_FG
+                                                                       : GATES_COLOR_CONTROL_FG);
+        if (has_focus && !disabled && !pressed) { /* focus is filled, not only ringed; a press still shows */
+            gates_i_focus_fill(ctx->theme, &fill, &text_fg);
+        }
+        emit(ctx, gates_draw_rect(ctx->dl, r, fill));
         emit(ctx, gates_draw_border(ctx->dl, r,
-                                    has_focus ? gates_theme_focus_width(ctx->theme)
+                                    has_focus ? gates_i_button_ring(ctx->theme)
                                               : GATES_BUTTON_BORDER,
                                     gates_theme_color(ctx->theme,
                                                       has_focus ? GATES_COLOR_FOCUS_RING
@@ -101,12 +107,10 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
             x += GATES_ICON_SIZE + 4;
         }
         if (text.size > 0) {
-            gates_color_token_t fg = disabled ? GATES_COLOR_CONTROL_DISABLED_FG
-                                              : GATES_COLOR_CONTROL_FG;
             gates_rect_t tr = centered_text_rect(ctx, r, text, fsz);
             tr.x = x;
             tr.w = w;
-            node_text_draw(ctx, idx, tr, text, fsz, gates_theme_color(ctx->theme, fg));
+            node_text_draw(ctx, idx, tr, text, fsz, text_fg);
         }
         break;
     }
@@ -267,7 +271,7 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
 
         gates_err_t pushed = gates_draw_clip_push(ctx->dl, inner);
         emit(ctx, pushed);
-        if (gates_text_edit_has_selection(st->edit)) {
+        if (focused && gates_text_edit_has_selection(st->edit)) { /* kept, not shown, without focus (0.16.0) */
             gates_i32 b = gates_i_box_x(ctx->text, fsz, st, gates_text_edit_sel_begin(st->edit));
             gates_i32 e = gates_i_box_x(ctx->text, fsz, st, gates_text_edit_sel_end(st->edit));
             emit(ctx, gates_draw_rect(ctx->dl, (gates_rect_t){ origin_x + b, inner.y, e - b, m.line_height },

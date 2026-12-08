@@ -1,4 +1,4 @@
-# gates Specification (v0.15.3)
+# gates Specification (v0.16.0)
 
 This document states what gates guarantees: the contract a program may rely on. The manual
 (`manual/`) teaches how to use gates; the public headers (`include/gates/*.h`) give every
@@ -68,7 +68,7 @@ Consequences a program can rely on:
   pixels, else the largest.
 - Colours come from semantic tokens (`gates/theme.h`) through the active theme: light, dark or
   high contrast, following the system by default. Theme text reaches 4.5:1 contrast on its
-  background; borders and cues 3:1; focus and error cues are at least 2 units thick.
+  background; borders and cues 3:1; focus and error cues are at least 2 units thick, and a focused button, choice or toolbar button draws the ring one unit thicker and is also filled (a tint of the focus ring, or the selection colours in high contrast).
 - `gates_window_reduced_motion` says whether the person turned animation effects off; a program
   that animates must then show the end state.
 
@@ -183,7 +183,14 @@ node per part.
   (0.10.0). A selection store (`gates_selection_t`, 0.10.0) keeps rows as sorted ranges for a
   program that wants one; its size grows with the number of ranges, not of rows.
 - Sorting and opening tree rows are requests (SORT_REQUESTED, EXPAND_REQUESTED): the program
-  reorders or changes its rows. gates never walks rows it does not show.
+  reorders or changes its rows. gates never walks rows it does not show - with one exception the
+  program chooses: a sorter (`gates_sorter_t`, 0.16.0) in front of the program's model orders
+  every row by the program's compare function (stable; 16 bytes per row kept, 32 more while
+  sorting; on NOMEM nothing changes) and carries a selection store across each sort. A table
+  shows the sorted column and direction in its header (`gates_view_set_sort`), which assistive
+  technology reads as the table's item status.
+- A table with cell navigation (0.16.0) moves the editor between editable text cells with Tab,
+  Enter and the arrows, committing first; Enter on a selected row starts editing.
 - Editable cells change through the model's `set_cell`, the one callback that may change the
   model; a refusal keeps the editor open and invalid.
 - A log owns its lines within a line and byte limit (defaults 1000 lines, 1 MiB), dropping and
@@ -228,7 +235,7 @@ node per part.
 ## 12. Persisted UI state
 
 `gates/state.h` saves what a person arranged - split positions, selected tabs, table columns
-(order, widths, hidden), scroll offsets (down and, for an area that scrolls sideways, across) - as text keyed by automation id, and loads it back.
+(order, widths, hidden) and sort mark (0.16.0, a line of its own), scroll offsets (down and, for an area that scrolls sideways, across) - as text keyed by automation id, and loads it back.
 Loading skips what it does not understand, so an older file never breaks a newer program. The
 window's placement is kept the same way (`gates_window_placement`).
 

@@ -459,6 +459,9 @@ static HRESULT STDMETHODCALLTYPE simple_property(IRawElementProviderSimple *This
     case UIA_HelpTextPropertyId:
         if (i.description.size > 0) v_str(out, i.description);
         break;
+    case UIA_ItemStatusPropertyId:      /* a table's sort (0.16.0) */
+        if (i.item_status.size > 0) v_str(out, i.item_status);
+        break;
     case UIA_AccessKeyPropertyId:        /* "Alt+F" */
         if (i.access_key.size > 0) v_str(out, i.access_key);
         break;

@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.16.0] - 2026-12-08
+
+Tables a person types into, sorted tables, and focus that is plain to see.
+
+### Added
+
+- `gates_view_desc_t.cell_navigation` (new last field): a table a person types into. While a
+  text cell is edited, Tab/Shift+Tab move to the next/previous editable text cell (across rows;
+  past the last cell the focus moves on), Enter/Shift+Enter and Down/Up to the same column in
+  the next/previous row, Left/Right at the text's start/end to the cell beside. Each move
+  commits first (a refused commit moves nothing) and selects the new row. Not editing, Enter
+  edits the selected row's cell that F2 edits, or activates when there is none. Letters keep
+  searching rows. Without the flag nothing changes.
+- The sort mark: `gates_view_set_sort` and `gates_view_sort` (`gates_sort_dir_t`). The sorted
+  column's header shows a small triangle (up for ascending); assistive technology reads the
+  table's new `gates_access_info_t.item_status` ("Sorted by Name, ascending"; UIA ItemStatus);
+  `gates_state` saves it on a line of its own, which older versions skip. A header click still
+  only sends SORT_REQUESTED.
+- The sorter (`gates_sorter_t`): a rows model in front of the program's model that shows the
+  rows in the order of the program's compare function. `gates_view_apply_sort` handles
+  SORT_REQUESTED (a new column ascending, the same column flips) and sets the mark; the sort is
+  stable, keeps the selected item, carries a multi-select view's selection store across, and
+  changes nothing on NOMEM. `gates_sorter_base_changed` sorts again after the program's rows
+  changed. Optional: without it, SORT_REQUESTED stays the program's to handle.
+
+### Changed
+
+- A text box without focus no longer paints its selection (as a Win32 edit control); the
+  selection is kept and shows again with the focus. A table cell a program left no longer
+  stays highlighted.
+- A focused button, choice or toolbar button is filled as well as ringed: the control background
+  with a fifth of the focus ring's colour (the selection colours in high contrast, or where the text
+  would fall under 4.5:1), and its ring is one unit thicker than the theme's focus width (3 units
+  in the light and dark themes, 4 in high contrast). Before, only the ring's colour and width
+  changed, which was hard to see. Other controls keep the theme's width.
+
 ## [0.15.3] - 2026-12-06
 
 A maintenance release: one fix from the RFC-0009 review and a newer proven_c_lib.

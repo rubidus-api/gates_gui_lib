@@ -283,6 +283,28 @@ static void test_paint_chrome(void) {
     }
     GT_ASSERT(found_selection);
 
+    /* Without focus the selection is kept but not painted, as a Win32 edit control (0.16.0, T074);
+     * it shows again when the focus returns. */
+    gates_tree_set_focus(t, GATES_NODE_NULL);
+    gates_draw_list_reset(&dl);
+    GT_ASSERT_OK(gates_paint_tree(t, &dl, theme, be));
+    for (gates_u32 i = 0; i < gates_draw_list_len(&dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(&dl, i);
+        GT_ASSERT(!(c->kind == GATES_DRAW_RECT && color_eq(c->color, gates_theme_color(theme, GATES_COLOR_SELECTION_BG))));
+    }
+    gates_u32 sb = 0, se = 0;
+    GT_ASSERT_OK(gates_textbox_selection(t, tb, &sb, &se));
+    GT_ASSERT(sb != se);
+    gates_tree_set_focus(t, tb);
+    gates_draw_list_reset(&dl);
+    GT_ASSERT_OK(gates_paint_tree(t, &dl, theme, be));
+    found_selection = false;
+    for (gates_u32 i = 0; i < gates_draw_list_len(&dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(&dl, i);
+        found_selection |= c->kind == GATES_DRAW_RECT && color_eq(c->color, gates_theme_color(theme, GATES_COLOR_SELECTION_BG));
+    }
+    GT_ASSERT(found_selection);
+
     gates_draw_list_deinit(&dl);
     gates_tree_destroy(t);
 }
