@@ -10,7 +10,7 @@ cat <<H
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem}td{padding:.2rem 1rem .2rem 0}</style>
 </head><body>
 <h1>gates $v</h1>
-<p><a href="../">Manual / 매뉴얼</a> (<a href="../en/">English</a>, <a href="../ko/">한국어</a>) &middot; <a href="$repo">Git</a> &middot; <a href="$repo/releases/tag/v$v">release</a></p>
+<p><a href="../">gates</a> &middot; Manual / 매뉴얼 (<a href="../en/manual/">English</a>, <a href="../ko/manual/">한국어</a>) &middot; <a href="$repo">Git</a> &middot; <a href="$repo/releases/tag/v$v">release</a></p>
 <table>
 H
 for f in gates-manual-$v-en.pdf gates-manual-$v-ko.pdf gates-$v-sdk.zip gates-$v-src.zip gates-$v-manual-web.zip; do

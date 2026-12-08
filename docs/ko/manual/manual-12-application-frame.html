@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 응용 프로그램 틀 — gates 매뉴얼</title><style>@font-face { font-family:"Doc Serif"; src:url("../../fonts/serif.woff2") format("woff2");
+  font-weight:400; font-style:normal; font-display:swap;
+  unicode-range:U+0000-024F,U+2000-206F,U+20A0-20BF,U+2100-21FF,U+2190-2BFF; }
+@font-face { font-family:"Doc Serif"; src:url("../../fonts/serif-bold.woff2") format("woff2");
+  font-weight:700; font-style:normal; font-display:swap;
+  unicode-range:U+0000-024F,U+2000-206F,U+20A0-20BF,U+2100-21FF,U+2190-2BFF; }
+@font-face { font-family:"Doc Serif"; src:url("../../fonts/serif-italic.woff2") format("woff2");
+  font-weight:400; font-style:italic; font-display:swap;
+  unicode-range:U+0000-024F,U+2000-206F,U+20A0-20BF,U+2100-21FF,U+2190-2BFF; }
+@font-face { font-family:"Doc Serif"; src:url("../../fonts/serif-kr.woff2") format("woff2");
+  font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:"Doc Serif"; src:url("../../fonts/serif-kr-bold.woff2") format("woff2");
+  font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:"Doc Sans"; src:url("../../fonts/sans.woff2") format("woff2");
+  font-weight:400; font-style:normal; font-display:swap;
+  unicode-range:U+0000-024F,U+2000-206F,U+20A0-20BF,U+2100-21FF,U+2190-2BFF; }
+@font-face { font-family:"Doc Sans"; src:url("../../fonts/sans-bold.woff2") format("woff2");
+  font-weight:700; font-style:normal; font-display:swap;
+  unicode-range:U+0000-024F,U+2000-206F,U+20A0-20BF,U+2100-21FF,U+2190-2BFF; }
+@font-face { font-family:"Doc Sans"; src:url("../../fonts/sans-kr.woff2") format("woff2");
+  font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:"Doc Sans"; src:url("../../fonts/sans-kr-bold.woff2") format("woff2");
+  font-weight:700; font-style:normal; font-display:swap; }
+@font-face { font-family:"Doc Mono"; src:url("../../fonts/mono.woff2") format("woff2");
+  font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:"Doc Mono"; src:url("../../fonts/mono-bold.woff2") format("woff2");
+  font-weight:700; font-style:normal; font-display:swap; }
+:root { color-scheme: light dark; --bg:#fafaf8; --bg2:#f2f2f0; --bg3:#e6e6e3; --fg:#141414; --muted:#555555; --line:#c9c9c9; --line-strong:#8a8a8a; --accent:#1a4f8a; --accent-fg:#ffffff; --accent2:#96530f; --honey:#f2b04a; --honey-fg:#2b1d00; --honey-text:#855400; --honey-soft:#fbebc6; --danger:#9b1b30; --ok:#1d6e37; --warn:#855400; --select:#d4dde8;
+  --rule:var(--line); --box-bg:var(--bg2); --code-bg:var(--bg2); --box-rule:var(--line); --link:var(--accent);
+  --tok-c:#3f5b4a; --tok-k:#123c87; --tok-t:#0f5b63; --tok-s:#7a3b0a;
+  --tok-n:#8a2222; --tok-p:#6b2d8a; --tok-x:#555555; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg:#121314; --bg2:#1c1e20; --bg3:#2a2c2f; --fg:#e8e8e8; --muted:#a6a6a6; --line:#3a3d40; --line-strong:#75787c; --accent:#8ab4e8; --accent-fg:#121314; --accent2:#d4883b; --honey:#f2b04a; --honey-fg:#121314; --honey-text:#f2b04a; --honey-soft:#3b311e; --danger:#f07a8c; --ok:#7bcb95; --warn:#f2b04a; --select:#2f3d52;
+    --tok-c:#9fbfa8; --tok-k:#9fc0f0; --tok-t:#7fcbd4; --tok-s:#e0b080;
+  --tok-n:#e79a9a; --tok-p:#c79ae0; --tok-x:#a6a6a6; } }
+:root[data-theme="dark"] { color-scheme: dark; --bg:#121314; --bg2:#1c1e20; --bg3:#2a2c2f; --fg:#e8e8e8; --muted:#a6a6a6; --line:#3a3d40; --line-strong:#75787c; --accent:#8ab4e8; --accent-fg:#121314; --accent2:#d4883b; --honey:#f2b04a; --honey-fg:#121314; --honey-text:#f2b04a; --honey-soft:#3b311e; --danger:#f07a8c; --ok:#7bcb95; --warn:#f2b04a; --select:#2f3d52;
+  --tok-c:#9fbfa8; --tok-k:#9fc0f0; --tok-t:#7fcbd4; --tok-s:#e0b080;
+  --tok-n:#e79a9a; --tok-p:#c79ae0; --tok-x:#a6a6a6; }
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); line-height:1.75;
+       font-family:"Doc Serif","Noto Serif CJK KR","Noto Serif KR",Georgia,serif; }
+.here-head { display:flex; align-items:center; gap:.8rem; padding:.2rem 0 .5rem;
+  border-bottom:1px solid var(--rule,#ddd); margin-bottom:.5rem; }
+.here-head .sp { flex:1; }
+.here-all { margin-left:auto; font-size:.9rem; }
+.here-x { font:inherit; font-size:.9rem; cursor:pointer; background:none;
+  border:1px solid var(--line-strong); padding:.05rem .45rem;
+  color:inherit; }
+.here-body a, .tf-secs a { display:block; text-decoration:none; padding:.12rem 0;
+  line-height:1.45; }
+.here-body a:hover, .tf-secs a:hover { text-decoration:underline; }
+.here-body a.lv4, .tf-secs a.lv4 { padding-left:1.6rem; font-size:.94rem;
+  color:var(--muted,#555); }
+.tf-no { display:inline-block; min-width:3.2rem; color:var(--muted,#666);
+  font-variant-numeric:tabular-nums; }
+.toc-full .tf-ch { margin:.9rem 0 .15rem; font-weight:700; }
+.toc-full .tf-secs { margin:0 0 .5rem .2rem; border-left:2px solid var(--rule,#e2e2e2);
+  padding-left:.7rem; }
+.toc-full h4.toc-part { margin-top:1.8rem; }
+.toc a.toc-detail { font-weight:700; }
+@media print { .here-btn, .here-panel { display:none; } }
+.bar { position:sticky; top:0; z-index:20; display:flex; flex-wrap:nowrap; gap:.25rem; align-items:center;
+       min-height:44px; padding:0 clamp(.4rem,2vw,1.6rem); background:var(--bg2);
+       border-bottom:1px solid var(--line); font-size:.9rem;
+       font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; }
+.bar a { color:var(--fg); text-decoration:none; } .bar a:hover { text-decoration:none; }
+.bar .sp { display:none; }
+main { width:100%; padding:1.6rem clamp(.9rem,3vw,2.5rem) 5rem; }
+.wrap { width:100%; }
+main .wrap { max-width:960px; margin-inline:auto; }
+:root[data-measure="fit"] main .wrap { max-width:none; margin:0; }
+h1,h2,h3,h4 { font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; line-height:1.35;
+  padding-bottom:.18rem; border-bottom:1px solid var(--rule); }
+h1 { font-size:clamp(1.5rem,3.4vw,2.1rem); margin:.2rem 0 .9rem; }
+h2 { font-size:clamp(1.35rem,3vw,1.8rem); margin:0 0 .7rem; padding-bottom:.35rem;
+     border-bottom:2px solid var(--fg); }
+h3 { font-size:clamp(1.05rem,2.2vw,1.25rem); margin:1.5rem 0 .5rem;
+     padding-bottom:.22rem; border-bottom:1.5px solid var(--fg); }
+p { margin:.9rem 0; } a { color:var(--link); }
+main p { text-indent: 1em; }
+.cover p, .note p, .toc p, .float-caption, .metalist p, .memrow p,
+.colophon-meta p, li p, td p, th p, figure p, blockquote p,
+.demo-src p, .demo-out p, pre, pre p,
+.dev-label, p.dev-label { text-indent: 0; }
+.src-note { font-size: .86em; color: var(--muted, #666); }
+.src-note code { font-size: .95em; }
+sup.fnref { font-size: .72em; line-height: 0; vertical-align: super; }
+sup.fnref a { text-decoration: none; padding: 0 .1em; }
+sup.fnref a::before { content: "["; }
+sup.fnref a::after  { content: "]"; }
+.chapter-notes { margin: 3rem 0 1rem; padding-top: .9rem;
+                 border-top: 2px solid var(--rule, #333); }
+.chapter-notes h2 { font-size: 1.05rem; margin: 0 0 .6rem; }
+.chapter-notes ol { margin: 0; padding-left: 1.6em; }
+.chapter-notes li { font-size: .92em; margin: .35em 0; text-indent: 0; }
+.chapter-notes a.fnback { text-decoration: none; }
+.dev p { text-indent: 0; }
+.dev p + p { text-indent: 1em; }
+.dev p:has(> span.dev-label:first-child) { text-indent: 0; }
+.chapter-head p { text-indent: 0; }
+pre,code,kbd { font-family:"Doc Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,monospace; }
+code { background:none; padding:0; font-size:.95em; }
+:not(pre) > code { overflow-wrap:break-word; }
+pre { background:none; border:1px solid var(--fg); border-radius:0;
+      padding:.95rem 1.05rem; overflow-x:auto; line-height:1.6; font-size:.95rem;
+      margin:1.2rem 0; }
+.tok-c { color:var(--tok-c); font-style:italic; }
+.tok-k { color:var(--tok-k); font-weight:700; }
+.tok-s { color:var(--tok-s); }
+.tok-n { color:var(--tok-n); }
+.tok-t { color:var(--tok-t); font-weight:700; }
+.tok-x { color:var(--tok-x); }
+.tok-p { color:var(--tok-p); }
+pre code { background:none; padding:0; }
+.tblwrap { overflow-x:auto; text-align:center; }
+.tblwrap > table { display:inline-table; width:auto; max-width:none; margin:1.1rem 0; }
+table { border-collapse:collapse; margin:1.1rem auto; font-size:.95rem;
+        width:auto; max-width:100%; border:2px solid var(--fg);
+        table-layout:auto; }
+th, td { white-space:normal; }
+th,td { border:1px solid var(--rule); padding:.42rem .6rem; text-align:left; vertical-align:top; }
+th { background:rgba(128,128,128,.16); font-weight:700;
+     border-bottom:2px solid var(--fg);
+     font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; }
+table tr:first-child th, table tr:first-child td { border-bottom:1px solid var(--fg); }
+ul,ol { padding-left:1.4rem; } li { margin:.3rem 0; }
+.float-list { list-style:none; padding-left:0; }
+.float-list li { margin:.12rem 0; }
+.memrow { overflow-x:auto; text-align:center; margin:1.1rem 0 .2rem; }
+.memrow table.mem { display:inline-table; border-collapse:collapse;
+  border:none; margin:0; width:auto; }
+.memrow td.cell { border:1px solid var(--fg); padding:.3rem .5rem;
+  font-family:"Doc Mono","D2Coding",ui-monospace,monospace; font-size:.9rem;
+  text-align:center; background:none; }
+.memrow td.cell.hi { border-width:2px; }
+.memrow td.addr { border:none; padding:.15rem .5rem 0; text-align:center;
+  font-family:"Doc Mono","D2Coding",ui-monospace,monospace; font-size:.82rem;
+  color:var(--muted); }
+.demo { border:1px solid var(--fg); margin:1.15rem 0; }
+.demo > .demo-head { margin:0; padding:.5rem .9rem; text-indent:0;
+  border-bottom:1px solid var(--fg); font-weight:700; font-size:.92rem; }
+.demo-src > .demo-head { font-family:"Doc Mono","D2Coding",ui-monospace,monospace; }
+.demo-in > .demo-head, .demo-out > .demo-head {
+  font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; }
+.demo > .demo-body { padding:0; }
+.demo > .demo-body pre { border:none; border-radius:0; margin:0;
+  padding:.6rem .9rem; }
+.dev { margin:1.15rem 0; padding:0; background:none; border:none; border-radius:0; }
+.dev > .dev-label { border-left:4px solid var(--fg);
+  padding:.1rem .8rem .25rem .8rem; margin:0 0 .34rem; }
+.dev > .dev-body { border-left:2px solid var(--box-rule);
+  padding:.35rem .8rem .35rem .8rem; margin:0; }
+.dev > .dev-body > *:first-child { margin-top:0; }
+.dev > .dev-body > *:last-child { margin-bottom:0; }
+.float-caption { text-align:center; font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif;
+  font-size:.92rem; color:var(--muted); margin:.35rem 0 1.2rem; }
+figure { margin:1.2rem 0; }
+figure.tbl table { margin-bottom:.2rem; }
+figure.tbl { text-align:center; }
+.dev > p:first-child { margin-top:0; } .dev > p:last-child { margin-bottom:0; }
+.dev-label { font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; font-weight:700;
+             font-size:.92rem; color:var(--muted); margin-bottom:.4rem; }
+.dev.open { border:none; border-radius:0; background:none;
+  padding:0; margin:.75rem 0; }
+.dev.open > .dev-label { margin:0 0 .34rem; padding:.1rem .8rem .25rem .8rem;
+  text-indent:0; border-left:4px solid var(--fg);
+  font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; font-weight:700;
+  font-size:.98rem; color:var(--fg); text-transform:none; letter-spacing:0; }
+.dev.open > .open-body { margin:0; padding:.35rem .8rem;
+  border-left:2px solid var(--box-rule); }
+.dev.open > .open-body > *:first-child { margin-top:0; }
+.dev.open > .open-body > *:last-child { margin-bottom:0; }
+.dev.open > .open-body > * { margin:.4rem 0; }
+.dev.open > .open-body > *:first-child { margin-top:0; }
+.dev.open > .open-body > *:last-child { margin-bottom:0; }
+.dev.open .open-body > ol.qlist { margin:0; padding-left:1.35rem; }
+.dev.open ol.qlist li { margin:.18rem 0; padding-left:.15rem; }
+.dev.open ol.qlist li::marker { color:var(--muted); font-weight:700; }
+.dev.open .qa-a { border:none; border-left:2px solid var(--box-rule);
+  padding:.06rem 0 .06rem .7rem; margin:.32rem 0 0; }
+.prereq .dev-label, .deepqa .dev-label, .why .dev-label,
+.organizer .dev-label, .questions .dev-label {
+  text-transform:none; letter-spacing:0; font-size:1.12rem; font-weight:700;
+  color:var(--fg); margin-bottom:.45rem; }
+.deepqa .qa-a { border-left:2px solid var(--muted); padding-left:.75rem; }
+.qa-box { border:none; margin:1.15rem 0; }
+.qa-box .dev { margin:0; border:none; border-radius:0; padding:0; background:none; }
+.qa-box .qa-q { border-left:4px solid var(--fg);
+  padding:.1rem .8rem .25rem .8rem; margin:0; }
+.qa-box .qa-a { border:none; border-left:2px solid var(--box-rule);
+  padding:.35rem .8rem; margin:.34rem 0 0; }
+.qa-box .qa-q > p, .qa-box .qa-a > p { margin:0; }
+.dev.recap { border:none; background:none; padding:0; margin:1.15rem 0; }
+.dev.recap > .dev-label { margin:0 0 .34rem; padding:.1rem .8rem .25rem .8rem;
+  text-indent:0; border-left:4px solid var(--fg);
+  font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; font-weight:700;
+  font-size:.95rem; color:var(--fg); }
+.dev.recap > .dev-body > p, .dev.recap > .dev-body > div:not(.demo),
+.dev.recap > .dev-body > figure { margin:.3rem 0; padding:0; }
+.dev > .dev-body > .demo { margin:.7rem 0; }
+.deepqa .qa-a { border-left:2px solid var(--muted); padding-left:.75rem; }
+.qa-q .dev-label, .qa-a .dev-label, .deepqa .qa-a .dev-label {
+  display:inline; margin-bottom:0; }
+.qa-q .dev-label + p, .qa-a .dev-label + p { display:inline; }
+.qa-q .dev-label, .qa-q .dev-label + p {
+  font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; font-weight:700;
+  color:var(--fg); font-size:1rem; }
+.qa-a .dev-label { color:var(--muted); }
+.qa-a .dev-label + p { font-family:inherit; font-weight:400; }
+span.dev-label { display:inline; font-size:1rem; margin:0; }
+.dev.misconception, .dev.realcase, .dev.antipattern, .dev.mathbox,
+.dev.platform, .dev.recap {
+  border:none; border-radius:0; background:none; padding:0; margin:1.15rem 0; }
+.dev.misconception > .dev-label, .dev.realcase > .dev-label,
+.dev.antipattern > .dev-label, .dev.mathbox > .dev-label,
+.dev.platform > .dev-label, .dev.recap > .dev-label {
+  margin:0 0 .34rem; padding:.1rem .8rem .25rem .8rem; text-indent:0;
+  border-left:4px solid var(--fg);
+  font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; font-weight:700;
+  font-size:.95rem; color:var(--fg); }
+.dev > .dev-body > p, .dev > .dev-body > div:not(.demo),
+.dev > .dev-body > figure, .dev > .open-body > p {
+  margin:.35rem 0; padding:0; }
+.bar .menu-btn { flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  min-width:38px; min-height:38px; padding:0; font:inherit; font-size:1.25rem; line-height:1;
+  color:var(--fg); background:none; border:0; cursor:pointer; text-decoration:none; }
+.bar .back, .bar .bar-nav .nb { flex:0 0 auto; display:inline-flex; align-items:center; gap:.3em;
+  min-height:32px; padding:0 .65rem; border:1px solid var(--line); background:var(--bg);
+  color:var(--fg); font-weight:600; white-space:nowrap; text-decoration:none; }
+.bar .menu-btn[aria-expanded="true"] { background:var(--bg3); }
+.bar .place { flex:1 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  padding:0 .35rem; }
+.bar .place strong a { color:var(--honey-text); }
+.bar .place .cur { color:var(--fg); }
+.bar .bar-nav { flex:0 0 auto; display:flex; gap:.3rem; align-items:center; white-space:nowrap; }
+.bar .bar-nav .off { color:var(--muted); border-color:var(--line); opacity:.45; }
+.bar .back:hover, .bar .menu-btn:hover, .bar .bar-nav a.nb:hover, .bar .place a:hover { background:var(--bg3); }
+.dev p, .dev div, .dev ul, .dev ol, .qa-box p, .qa-box div {
+  margin-top:.4rem; margin-bottom:.4rem; }
+.dev > *:first-child, .qa-box .dev > *:first-child { margin-top:0; }
+.dev > *:last-child, .qa-box .dev > *:last-child { margin-bottom:0; }
+.dev ul, .dev ol { padding-left:1.3rem; }
+.dev li { margin:.15rem 0; }
+.dev.antipattern > .dev-label { border-left-style:solid; }
+.dev.mathbox { font-size:.95rem; }
+.note { border:1px solid var(--rule); background:none; padding:.65rem .9rem;
+        margin:0 0 1.6rem; font-size:.9rem; }
+.cover { text-align:center; margin:1.4rem 0 2rem; padding-bottom:1.2rem; }
+.cover h1 { font-size:clamp(1.9rem,5vw,2.9rem); margin:0; letter-spacing:.01em;
+            padding-bottom:0; border-bottom:none; }
+.cover p { margin:.45rem 0; }
+.cover-sub { font-size:clamp(1rem,2.2vw,1.2rem); color:var(--fg); }
+.badge { display:inline-block; margin-top:.5rem; padding:.16rem .6rem;
+         border:1px solid var(--fg); font-size:.8rem; font-weight:700;
+         font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; }
+.cover-meta { color:var(--muted); font-size:.9rem;
+              font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; }
+.cover-author { margin-top:1.1rem; font-size:1.05rem; }
+.cover-links { font-size:.87rem; }
+.cover-links a { margin:0 .6rem; }
+.cover-blurb { max-width:44rem; margin:1.7rem auto 0; font-size:.95rem; color:var(--muted); }
+.cover-blurb p { margin:.5rem 0; }
+.metalist { display:grid; grid-template-columns:max-content 1fr; gap:.35rem 1.2rem;
+  margin:.6rem 0 1rem; }
+.metalist dt { color:var(--muted); font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif;
+  font-size:.92rem; }
+.metalist dd { margin:0; }
+.colophon-meta { display:grid; grid-template-columns:max-content 1fr; gap:.35rem 1.2rem;
+                 margin:1.2rem 0 1.8rem; font-size:.93rem; }
+.colophon-meta dt { color:var(--muted);
+                    font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; font-size:.88rem; }
+.colophon-meta dd { margin:0; }
+.colophon { font-size:.93rem; }
+.colophon > div { margin:.9rem 0; padding-left:.9rem; border-left:1px solid var(--rule); }
+figure.fig { margin:1.6rem 0; text-align:center; }
+figure.fig img { max-width:100%; height:auto; }
+figure.fig figcaption { margin-top:.5rem; font-size:.92rem; color:var(--muted); }
+@media (prefers-color-scheme: dark) { figure.fig img { filter:invert(1) hue-rotate(180deg); } }
+:root[data-theme="dark"] figure.fig img { filter:invert(1) hue-rotate(180deg); }
+:root[data-theme="light"] figure.fig img { filter:none; }
+.toc { columns:24rem; column-gap:2.4rem; }
+.toc-part { break-inside:avoid; margin:1.1rem 0 .3rem; font-size:.95rem; letter-spacing:.02em;
+            font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; }
+.toc > .toc-part:first-child, .toc > .toc-keep:first-child > .toc-part, .toc-full > .toc-part:first-child { margin-top:0; }
+.toc-front { margin-bottom:.4rem; }
+.toc-group { padding-left:.85rem; }
+.toc-keep, .toc a { break-inside:avoid; }
+.toc a { display:block; padding:.28rem 0; text-decoration:none; }
+.toc a:hover { text-decoration:underline; }
+.nav { display:flex; gap:1rem; align-items:center; margin-top:3rem; padding-top:1rem;
+       border-top:1px solid var(--rule); font-size:.9rem;
+       font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; }
+.nav .sp { flex:1 1 auto; }
+code.style-name { font-family:"Doc Mono","D2Coding",ui-monospace,monospace;
+  font-size:.72em; color:var(--muted); background:var(--rule);
+  padding:.05em .35em; border-radius:3px; white-space:nowrap;
+  font-weight:400; letter-spacing:0; }
+.dev.open > .dev-label { padding-top:.42rem; padding-bottom:.42rem; }
+.dev.open > .open-body { padding-top:.4rem; padding-bottom:.4rem; }
+.dev.open > .open-body > p { margin:.6rem 0; }
+.dev > .dev-body { padding-top:.5rem; padding-bottom:.5rem; }
+.dev > .dev-body > p, .dev > .dev-body > div:not(.demo),
+.dev > .dev-body > figure { margin:.55rem 0; }
+main { line-height:1.85; }
+p { margin:1.15rem 0; }
+h2 { margin-top:2.4rem; }
+h3 { margin-top:2rem; }
+li { margin:.3rem 0; }
+h1, h2, h3, h4 { border-bottom-color:var(--box-rule) !important; }
+.toc { line-height:1.45; }
+.toc a { padding:.16rem 0; }
+.toc-part { margin:.85rem 0 .2rem; }
+.metalist { line-height:1.45; gap:.2rem 1.2rem; }
+.metalist dt, .metalist dd { margin:0; }
+.demo { border-color:var(--box-rule); }
+.demo > .demo-head { border-bottom-color:var(--box-rule); }
+.dev > .dev-label,
+.dev.open > .dev-label,
+.qa-box .qa-q,
+.dev.misconception > .dev-label, .dev.realcase > .dev-label,
+.dev.antipattern > .dev-label, .dev.mathbox > .dev-label,
+.dev.platform > .dev-label, .dev.recap > .dev-label {
+  border-left-color:var(--box-rule); }
+.dev > .dev-body,
+.dev > .open-body,
+.dev.open .qa-a,
+.qa-box .qa-a,
+.deepqa .qa-a { border-left-color:var(--box-rule); }
+.dev, .dev *, .qa-box, .qa-box *, .demo, .demo *,
+h1, h2, h3, h4, .colophon > div {
+  border-color:var(--box-rule); }
+.tbl table, .tbl th, .tbl td { border-color:initial; }
+.dev.open > .open-body,
+.dev.open > .qa-a,
+.dev.open .qa-a,
+.dev.deepqa .qa-a,
+.qa-box > .qa-a,
+.qa-box > .qa-q { border-left-color:var(--box-rule); }
+.bar .bar-toc { font-size:1.15em; line-height:1; text-decoration:none; }
+.dev, .dev-body, .open-body, .qa-box, .qa-q, .qa-a, .dev-label,
+.toc-full, .toc-full .tf-secs { line-height:inherit; font-size:1rem; }
+.dev > .dev-body > p, .dev > .open-body > p,
+.qa-box .qa-q > p, .qa-box .qa-a > p { margin:1.15rem 0; }
+.dev > .dev-body > *:first-child, .dev > .open-body > *:first-child,
+.qa-box .qa-q > p:first-child, .qa-box .qa-a > p:first-child { margin-top:0; }
+.dev > .dev-body > *:last-child, .dev > .open-body > *:last-child,
+.qa-box .qa-q > p:last-child, .qa-box .qa-a > p:last-child { margin-bottom:0; }
+.dev > .dev-label, .dev.open > .dev-label { font-size:.98rem; line-height:1.4; }
+h1,h2,h3,h4 { padding-bottom:.34rem; }
+h1 { margin:.2rem 0 1.3rem; }
+h2 { padding-bottom:.42rem; margin-bottom:1.15rem; }
+h3 { padding-bottom:.36rem; margin-bottom:.95rem; }
+.dev.open > .open-body > * { margin:.3rem 0; }
+.dev.open > .open-body > p { margin:.5rem 0; }
+.dev.open > .open-body > div { margin:.15rem 0; }
+.dev.open ul, .dev.open ol { margin:.3rem 0; }
+.dev.open li, .dev.open ol.qlist li { margin:0; }
+.dev.open > .open-body > *:first-child { margin-top:0; }
+.dev.open > .open-body > *:last-child { margin-bottom:0; }
+.dev.open .qa-a > p { margin:.35rem 0; }
+.dev, .dev *, .qa-box, .qa-box *, .demo, .demo *,
+h1, h2, h3, h4, .colophon > div { border-color:var(--box-rule); }
+.tbl table, .tbl th, .tbl td { border-color:initial; }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible {
+  outline:2px solid var(--accent2); outline-offset:2px; }
+:target, h1, h2, h3, h4, [id] { scroll-margin-top:4.2rem; }
+.skip { position:absolute; left:-9999px; top:0; z-index:30;
+        background:var(--bg); color:var(--fg); border:1px solid var(--fg);
+        padding:.5rem .8rem; font-size:.9rem; text-decoration:none; }
+.skip:focus { left:.5rem; top:.5rem; }
+.here-panel { position:fixed; top:46px; left:clamp(.2rem,1vw,1rem); z-index:19;
+  width:min(32rem, calc(100vw - .4rem)); max-height:calc(100vh - 54px); overflow:auto;
+  padding:.7rem .9rem .9rem; border:1px solid var(--line); --k:var(--line-strong);
+  font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; font-size:.9rem; line-height:1.4;
+  background:
+    linear-gradient(var(--k),var(--k)) left top / 8px 3px no-repeat,
+    linear-gradient(var(--k),var(--k)) left top / 3px 8px no-repeat,
+    linear-gradient(var(--k),var(--k)) right top / 8px 3px no-repeat,
+    linear-gradient(var(--k),var(--k)) right top / 3px 8px no-repeat,
+    linear-gradient(var(--k),var(--k)) left bottom / 8px 3px no-repeat,
+    linear-gradient(var(--k),var(--k)) left bottom / 3px 8px no-repeat,
+    linear-gradient(var(--k),var(--k)) right bottom / 8px 3px no-repeat,
+    linear-gradient(var(--k),var(--k)) right bottom / 3px 8px no-repeat,
+    color-mix(in srgb, var(--bg) 97%, transparent); }
+.here-panel .tools { display:flex; flex-wrap:wrap; gap:.3rem .4rem; align-items:center;
+  margin-bottom:.6rem; }
+.tool, .segb { font:inherit; font-size:.88rem; color:var(--fg); background:none;
+  border:1px solid var(--line-strong); padding:0 .6rem; min-height:30px;
+  display:inline-flex; align-items:center; text-decoration:none; cursor:pointer; white-space:nowrap; }
+.tool:hover, .segb:hover, .nav a:hover, .here-panel .here-body a:hover { background:var(--bg3); }
+.segb[aria-pressed="true"] { background:var(--select); border-color:var(--accent); font-weight:700; }
+.tool, .segb, .bar a, .bar button, .nav a, .here-panel a { transition:background-color .08s; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+main a { text-decoration:underline; text-decoration-color:var(--box-rule);
+  text-underline-offset:2px; }
+main a:hover { background:var(--box-bg); text-decoration-color:var(--link); }
+main .toc a, main .toc-full a, main .here-body a { text-decoration:none; }
+main .toc a:hover, main .toc-full a:hover { background:var(--box-bg); text-decoration:underline; }
+.setbox { margin:0 0 .6rem; }
+.setrow { display:flex; flex-wrap:wrap; gap:.4rem .5rem; align-items:center; margin:.35rem 0; }
+.setlbl { min-width:4.2rem; font-size:.82rem; font-weight:700; }
+.seg { display:inline-flex; flex-wrap:wrap; gap:.25rem; }
+.col { display:inline-flex; align-items:center; gap:.3rem; }
+.col input[type=color] { width:2rem; height:1.4rem; padding:0; border:1px solid var(--line-strong);
+  background:none; cursor:pointer; }
+.setnote { margin:.5rem 0 0; font-size:.82rem; }
+.here-panel .ver { font-size:.82rem; color:var(--muted); padding:.2rem .45rem .2rem 0;
+  font-family:"Doc Sans","Noto Sans CJK KR",system-ui,sans-serif; white-space:nowrap; }
+.demo pre, .demo pre code {
+  white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
+.demo > .demo-body { overflow-x:visible; }
+.plink {
+  margin-left: .4em; font-weight: 400; text-decoration: none;
+  color: var(--muted, #888); opacity: 0;
+}
+h3:hover > .plink, h4:hover > .plink,
+h3 > .plink:focus, h4 > .plink:focus { opacity: 1; }
+@media (hover: none) { .plink { opacity: .45; } }
+.searchbox { margin:.6em 0 0; }
+.searchbox input[type=search] {
+  width: 100%; padding: .45em .6em; font: inherit;
+  border: 1px solid var(--line-strong);
+  background: var(--bg); color: var(--fg);
+}
+.search-hint { color: var(--muted, #777); font-size: .85em; margin:.3em 0 0; }
+.search-results { list-style: none; padding: 0; margin: .5em 0 0; }
+.search-results li { margin: .15em 0; }
+.search-results .where { color: var(--muted, #777); font-size: .85em; margin-left: .4em; }
+@media (max-width: 900px), (orientation: portrait) {
+  :root:not([data-layout="desktop"]) .bar .place .cur { display:none; }
+  :root:not([data-layout="desktop"]) .bar .back,
+  :root:not([data-layout="desktop"]) .bar .bar-nav .nb { min-height:40px; padding:0 .5rem; }
+}
+@media (max-width: 480px) {
+  :root:not([data-layout="desktop"]) .bar .bar-nav .prev .lbl,
+  :root:not([data-layout="desktop"]) .bar .bar-nav .next .lbl { display:none; }
+  :root:not([data-layout="desktop"]) .bar .bar-nav .nb { min-width:44px; justify-content:center; }
+  :root:not([data-layout="desktop"]) .bar { gap:.2rem; }
+}
+:root[data-layout="mobile"] .bar .place .cur { display:none; }
+:root[data-layout="mobile"] .bar .back, :root[data-layout="mobile"] .bar .bar-nav .nb { min-height:40px; padding:0 .5rem; }
+:root[data-layout="mobile"] main .wrap { max-width:34rem; }
+@media (pointer: coarse), (max-width: 900px) {
+  .bar .menu-btn { min-width:44px; min-height:44px; }
+  .tool, .segb { min-height:38px; }
+}
+@media print { .bar, .here-panel { display:none; } }
+
+body { font-family:"Doc Serif","Noto Serif CJK KR","Noto Serif KR",Georgia,serif; }
+h1,h2,h3,h4,.bar,.dev-label,.toc-part,.cover-meta,.badge,
+.colophon-meta dt { font-family:"Doc Sans","Noto Sans CJK KR","Noto Sans KR",system-ui,sans-serif; }
+pre,code,kbd { font-family:"Doc Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,monospace; }
+</style>
+<script>(function(){try{var L=localStorage,o='gates-read';if(o&&o!=='doc-read'&&L.getItem(o)!==null&&L.getItem('doc-read')===null){var v=JSON.parse(L.getItem(o)||'{}');delete v.width;L.setItem('doc-read',JSON.stringify(v));L.removeItem(o);}var s=JSON.parse(L.getItem('doc-read')||'{}');var r=document.documentElement;if(s.theme&&s.theme!=='auto')r.setAttribute('data-theme',s.theme);if(s.fg)r.style.setProperty('--fg',s.fg);if(s.bg)r.style.setProperty('--bg',s.bg);if(s.link)r.style.setProperty('--link',s.link);if(s.width==='fit')r.setAttribute('data-measure','fit');if(s.layout==='desktop'||s.layout==='mobile')r.setAttribute('data-layout',s.layout);if(s.layout==='desktop'){var m=document.querySelector('meta[name=viewport]');if(m)m.setAttribute('content','width=1100');}}catch(e){}})();</script></head>
+<body>
+<a class="skip" href="#content">본문으로 건너뛰기</a>
+<div class="bar"><button class="menu-btn" id="set-open" type="button" aria-expanded="false" aria-controls="here-panel" aria-label="메뉴" title="메뉴">☰</button><a class="back" href="index.html" title="뒤로">← <span class="lbl">뒤로</span></a><span class="place"><strong><a href="index.html">gates 매뉴얼</a></strong><span class="cur"> › 12장</span></span><span class="bar-nav"><a class="nb prev" href="manual-11-deployment.html">‹ <span class="lbl">이전</span></a><a class="nb toc" href="index.html"><span class="lbl">목차</span></a><a class="nb next" href="manual-13-numbers-layouts.html"><span class="lbl">다음</span> ›</a></span></div><div id="here-panel" class="here-panel" hidden><div class="setbox" id="setbox"><div class="setrow"><span class="setlbl">언어</span><span class="seg"><a class="segb" href="../../en/manual/manual-12-application-frame.html">English</a></span></div><div class="setrow"><span class="setlbl">본문 폭</span><span class="seg" id="s-width"><button type="button" class="segb" data-width="960">960</button><button type="button" class="segb" data-width="fit">창에 맞춤</button></span></div><div class="setrow"><span class="setlbl">배치</span><span class="seg" id="s-layout"><button type="button" class="segb" data-layout="auto">자동</button><button type="button" class="segb" data-layout="desktop">PC</button><button type="button" class="segb" data-layout="mobile">모바일</button></span></div><div class="setrow"><span class="setlbl">테마</span><span class="seg"><button type="button" class="segb" data-theme="auto">시스템</button><button type="button" class="segb" data-theme="light">밝게</button><button type="button" class="segb" data-theme="dark">어둡게</button></span></div><div class="setrow"><span class="setlbl">색</span><label class="col"><span>글자</span><input type="color" id="s-fg"></label><label class="col"><span>배경</span><input type="color" id="s-bg"></label><label class="col"><span>링크</span><input type="color" id="s-link"></label></div><p class="setnote">설정은 이 브라우저에만 저장된다.</p></div><div class="tools"><span class="ver">v0.16.1</span><a class="tool" href="toc.html">▤ 상세 차례</a><a class="tool" href="https://github.com/rubidus-api/gates_gui_lib/releases/download/v0.16.1/gates-manual-0.16.1-ko.pdf">⤓ PDF</a><a class="tool" href="https://github.com/rubidus-api/gates_gui_lib" title="gates 의 GitHub 저장소">Git</a><a class="tool" href="https://rubidus-api.github.io/" title="rubidus-api.github.io - 공개된 모든 프로젝트">⌂ 전체 사이트</a><a class="tool" href="https://github.com/rubidus-api" title="github.com/rubidus-api - 모든 저장소">≡ 저장소 목록</a></div><div class="here-head"><strong>이 장의 차례</strong></div><div class="here-body"><a class="lv3" href="#니모닉"><span class="tf-no">12.1</span>니모닉</a><a class="lv3" href="#메뉴-막대"><span class="tf-no">12.2</span>메뉴 막대</a><a class="lv3" href="#키맵-단축키-나열과-다시-묶기"><span class="tf-no">12.3</span>키맵: 단축키 나열과 다시 묶기</a><a class="lv3" href="#도구-막대"><span class="tf-no">12.4</span>도구 막대</a><a class="lv3" href="#상태-줄"><span class="tf-no">12.5</span>상태 줄</a><a class="lv3" href="#툴팁"><span class="tf-no">12.6</span>툴팁</a><a class="lv3" href="#탭"><span class="tf-no">12.7</span>탭</a><a class="lv3" href="#배치-기억하기"><span class="tf-no">12.8</span>배치 기억하기</a><a class="lv3" href="#접근성"><span class="tf-no">12.9</span>접근성</a></div></div>
+<main id="content"><div class="wrap">
+<h2>12 응용 프로그램 틀</h2><p>헤더: <code>gates/frame.h</code>, <code>gates/command.h</code>, <code>gates/state.h</code>.</p><p>데스크톱 도구는 보통 내용 둘레에 틀을 갖는다. 메뉴 막대가 있고, 레이블과 버튼에는 키보드 접근 키가 있으며, 사람이 익히고 바꿀 수 있는 단축키가 있다. 이 모두는 5장의 명령으로 움직이므로, 한 동작은 어디에 나타나든 레이블 하나, 사용 가능 상태 하나, 단축키 하나를 지킨다.</p><h3 id="니모닉">12.1 니모닉<a class="plink" href="#니모닉" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p>버튼, 체크 상자, 명령, 메뉴 막대 제목, 탭의 글자에서 <code>&amp;x</code>는 <code>x</code>가 영문자나 숫자일 때 <code>x</code>를 니모닉으로 표시한다. 예를 들면 <code>"&amp;Save"</code>, <code>"E&amp;xit"</code>, <code>"Page &amp;2"</code>이다. 그러면 Alt+x가 그 컨트롤을 작동시킨다. 버튼은 눌리고, 체크 상자는 바뀌고, 메뉴 막대 제목은 열린다. <code>&amp;</code> 두 개는 하나로 보이고(<code>"Fish &amp;&amp; chips"</code>), 그 밖의 <code>&amp;</code>는 그대로 보이므로 <code>"Save &amp; close"</code>는 따로 처리할 필요가 없다. 니모닉 표시는 자리를 차지하지 않는다. <code>"&amp;Save"</code>는 <code>"Save"</code>와 너비가 똑같다.</p><p>그 글자는 다른 Windows 프로그램처럼 키보드 표시가 보이는 동안 밑줄이 그어진다. Alt를 누르거나 키보드로 메뉴 막대에 들어간 때부터 다음 포인터 누름까지이고, "선택키 밑줄 표시" 설정이 켜져 있으면 늘 그어진다.</p><p>레이블은 파일 이름 같은 자료를 보여 주는 일이 많으므로, 대상이 있을 때만 <code>&amp;</code>를 해석한다. <code>gates_label_set_target(tree, label, box)</code>를 부르면 Alt+x가 <code>box</code>에 초점을 준다. 그 상자에 레이블을 접근성 이름으로도 주면(<code>gates_node_set_labelled_by</code>) 화면 낭독기가 이름과 함께 키를 읽는다.</p><p>여러 컨트롤이 같은 글자를 쓰면 Alt+x를 누를 때마다 초점이 다음 컨트롤로 옮겨 가고 아무것도 작동하지 않는다. 사람이 Space나 Enter를 누른다. 키보드가 닿는 컨트롤만 센다. 쓸 수 없는 버튼, 숨은 패널, 모달 대화 상자 뒤의 창은 건너뛴다. 니모닉은 ASCII 영문자와 숫자이다. 다른 문자에는 <code>"파일(&amp;F)"</code>처럼 괄호 안에 하나 넣는다.</p><h3 id="메뉴-막대">12.2 메뉴 막대<a class="plink" href="#메뉴-막대" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p>트리에는 메뉴 막대가 많아야 하나 있다. <code>gates_menubar_create(tree, parent, scope, &amp;bar)</code>로 만든다. <code>gates_menubar_add(tree, bar, title, ids, count, nullptr)</code>를 부를 때마다 <code>scope</code>의 명령 목록 위에 제목 하나가 더해지고, id 0은 구분선을 그린다. 문맥 메뉴가 받는 목록과 같다. 메뉴는 보통 메뉴 오버레이이므로 5장에서 메뉴에 대해 말한 것이 모두 성립한다. Escape, 바깥 클릭, 창이 초점을 잃을 때 닫히고, 고른 항목은 명령을 실행하기 전에 다시 확인되며, 열린 메뉴에 처리기를 두면 MENU_CLOSED를 받는다.</p><p>포인터로는 제목을 클릭하면 그 아래에 메뉴가 열린다. 하나가 열려 있는 동안 다른 제목 위로 움직이면 그 메뉴로 바뀌고, 열린 제목을 클릭하면 닫힌다. 키보드로는 다음과 같다.</p><figure class="tbl"><div class="tblwrap"><table><tr><th>키</th><th>메뉴 모드(제목 하나가 강조됨)</th><th>열린 메뉴</th></tr><tr><td>F10, 또는 Alt만 눌렀다 뗌</td><td>메뉴 모드에 들어감 / 나감</td><td>나감</td></tr><tr><td>Left / Right</td><td>앞 / 다음 제목</td><td>이웃 메뉴를 엶</td></tr><tr><td>Down, Up, Enter, Space</td><td>강조된 제목을 엶</td><td>이동 / 고름</td></tr><tr><td>제목의 니모닉 글자</td><td>그 제목을 엶</td><td>-</td></tr><tr><td>항목의 니모닉 글자</td><td>-</td><td>그 항목을 고름</td></tr><tr><td>Escape</td><td>메뉴 모드에서 나감</td><td>강조된 제목으로 돌아감</td></tr></table></div></figure><p>제목의 글자로 Alt+x를 누르면 그 메뉴가 곧바로 열린다. 제목이 컨트롤보다 먼저이므로 컨트롤에는 제목이 쓰지 않는 글자를 준다. F10은 메뉴 막대가 닿을 수 있는 동안만 메뉴 키이다. 메뉴 막대가 없는 창에서는 보통 명령 단축키로 남는다. 막대는 Tab 정지 위치가 아니며, 모달 대화 상자가 있으면 닿을 수 없다. 이 판에서 메뉴에는 하위 메뉴가 없다.</p><p>Windows에서 gates는 Alt+글자가 니모닉과 맞을 때만 받는다. Alt+F4, Alt+Tab, Alt+Space는 Windows가 하는 일을 그대로 한다.</p><h3 id="키맵-단축키-나열과-다시-묶기">12.3 키맵: 단축키 나열과 다시 묶기<a class="plink" href="#키맵-단축키-나열과-다시-묶기" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p>각 명령에 저장된 단축키가 곧 키맵이다. <code>gates_command_count</code>와 <code>gates_command_at</code>은 한 범위의 명령을 나열한다(키맵 편집기나 도움말 화면에 쓴다). <code>gates_command_set_shortcut</code>은 하나를 다시 묶고, 그 범위의 다른 명령이 이미 가진 단축키는 거절하며 그 명령을 <code>*conflict</code>에 알려 준다. <code>gates_shortcut_format</code>은 단축키를 메뉴와 화면 낭독기가 보여 주는 대로 적고(<code>"Ctrl+Shift+S"</code>, <code>"F5"</code>, <code>"Ctrl+Del"</code>), <code>gates_shortcut_parse</code>는 같은 글자를 다시 읽는다. 그래서 프로그램은 사람의 키맵을 <code>save=Ctrl+S</code> 같은 줄로 된 파일에 둘 수 있다. 5장의 규칙은 그대로이다. 단축키에는 Ctrl이 있어야 하거나 기능 키여야 하고, Alt는 단축키에 들어가지 않는다.</p><pre><code data-lang="c"><em><span class="tok-c">/*</span></em><em><span class="tok-c"> manual example (host): a menu bar, its keyboard and its mnemonics.</span></em>
+<em><span class="tok-c"> </span></em><em><span class="tok-c">*</span></em><em><span class="tok-c"> expect: new 1, open 1; F10 highlights File; access key Alt+F; shortcut Ctrl+Shift+N </span></em><em><span class="tok-c">*/</span></em>
+<strong><span class="tok-k">#include</span></strong><span class="tok-p"> </span><span class="tok-s">&lt;</span><span class="tok-s">gates/gates.h</span><span class="tok-s">></span>
+
+<strong><span class="tok-k">#include</span></strong><span class="tok-p"> </span><span class="tok-s">&lt;</span><span class="tok-s">stdio.h</span><span class="tok-s">></span>
+
+<strong><span class="tok-t">enum</span></strong> <span class="tok-x">{</span> CMD_NEW <strong><span class="tok-x">=</span></strong> <span class="tok-n">1</span><span class="tok-x">,</span> CMD_OPEN<span class="tok-x">,</span> CMD_QUIT <span class="tok-x">}</span><span class="tok-x">;</span>
+
+<strong><span class="tok-k">static</span></strong> <strong><span class="tok-t">void</span></strong> <strong>on_command</strong><span class="tok-x">(</span>gates_tree_t <strong><span class="tok-x">*</span></strong>tree<span class="tok-x">,</span> gates_command_id_t id<span class="tok-x">,</span> <strong><span class="tok-t">void</span></strong> <strong><span class="tok-x">*</span></strong>user<span class="tok-x">)</span> <span class="tok-x">{</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span>tree<span class="tok-x">;</span>
+    <span class="tok-x">(</span><span class="tok-x">(</span><strong><span class="tok-t">int</span></strong> <strong><span class="tok-x">*</span></strong><span class="tok-x">)</span>user<span class="tok-x">)</span><span class="tok-x">[</span>id<span class="tok-x">]</span><strong><span class="tok-x">++</span></strong><span class="tok-x">;</span>
+<span class="tok-x">}</span>
+
+<strong><span class="tok-k">static</span></strong> <strong><span class="tok-t">bool</span></strong> <strong>press</strong><span class="tok-x">(</span>gates_tree_t <strong><span class="tok-x">*</span></strong>t<span class="tok-x">,</span> gates_key_t key<span class="tok-x">)</span> <span class="tok-x">{</span>
+    gates_key_event_t e <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>key <strong><span class="tok-x">=</span></strong> key<span class="tok-x">,</span> <span class="tok-x">.</span>down <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span> <span class="tok-x">}</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">return</span></strong> <strong>gates_input_key</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>e</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+<span class="tok-x">}</span>
+
+<strong><span class="tok-t">int</span></strong> <strong>main</strong><span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span> <span class="tok-x">{</span>
+    gates_tree_t <strong><span class="tok-x">*</span></strong>t <strong><span class="tok-x">=</span></strong> nullptr<span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_tree_create</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">&amp;</span></strong><strong><span class="tok-x">(</span></strong><strong>gates_tree_desc_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong><span class="tok-n">0</span></strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    gates_node_t root <strong><span class="tok-x">=</span></strong> <strong>gates_tree_root</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> bar<span class="tok-x">;</span>
+    <strong><span class="tok-t">int</span></strong> runs<span class="tok-x">[</span><span class="tok-n">4</span><span class="tok-x">]</span> <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span><span class="tok-n">0</span><span class="tok-x">}</span><span class="tok-x">;</span>
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> "&amp;" marks the mnemonic: Alt+N, and N while the menu is open. </span></em><em><span class="tok-c">*/</span></em>
+    gates_command_desc_t cmds<span class="tok-x">[</span><span class="tok-x">]</span> <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span>
+        <span class="tok-x">{</span> <span class="tok-x">.</span>id <strong><span class="tok-x">=</span></strong> CMD_NEW<span class="tok-x">,</span> <span class="tok-x">.</span>label <strong><span class="tok-x">=</span></strong> <strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">&amp;New</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> <span class="tok-x">.</span>shortcut <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>letter <strong><span class="tok-x">=</span></strong> <span class="tok-s">'</span><span class="tok-s">N</span><span class="tok-s">'</span><span class="tok-x">,</span> <span class="tok-x">.</span>ctrl <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span> <span class="tok-x">}</span><span class="tok-x">,</span>
+          <span class="tok-x">.</span>enabled <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span><span class="tok-x">,</span> <span class="tok-x">.</span>invoke <strong><span class="tok-x">=</span></strong> on_command<span class="tok-x">,</span> <span class="tok-x">.</span>user <strong><span class="tok-x">=</span></strong> runs <span class="tok-x">}</span><span class="tok-x">,</span>
+        <span class="tok-x">{</span> <span class="tok-x">.</span>id <strong><span class="tok-x">=</span></strong> CMD_OPEN<span class="tok-x">,</span> <span class="tok-x">.</span>label <strong><span class="tok-x">=</span></strong> <strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">&amp;Open...</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> <span class="tok-x">.</span>enabled <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span><span class="tok-x">,</span> <span class="tok-x">.</span>invoke <strong><span class="tok-x">=</span></strong> on_command<span class="tok-x">,</span> <span class="tok-x">.</span>user <strong><span class="tok-x">=</span></strong> runs <span class="tok-x">}</span><span class="tok-x">,</span>
+        <span class="tok-x">{</span> <span class="tok-x">.</span>id <strong><span class="tok-x">=</span></strong> CMD_QUIT<span class="tok-x">,</span> <span class="tok-x">.</span>label <strong><span class="tok-x">=</span></strong> <strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">E&amp;xit</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> <span class="tok-x">.</span>enabled <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span><span class="tok-x">,</span> <span class="tok-x">.</span>invoke <strong><span class="tok-x">=</span></strong> on_command<span class="tok-x">,</span> <span class="tok-x">.</span>user <strong><span class="tok-x">=</span></strong> runs <span class="tok-x">}</span><span class="tok-x">,</span>
+    <span class="tok-x">}</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">for</span></strong> <span class="tok-x">(</span><strong><span class="tok-t">int</span></strong> i <strong><span class="tok-x">=</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span> i <strong><span class="tok-x">&lt;</span></strong> <span class="tok-n">3</span><span class="tok-x">;</span> i<strong><span class="tok-x">++</span></strong><span class="tok-x">)</span> <span class="tok-x">{</span>
+        <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_command_register</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>cmds</strong><strong><span class="tok-x">[</span></strong><strong>i</strong><strong><span class="tok-x">]</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <span class="tok-x">}</span>
+    <strong><span class="tok-k">static</span></strong> <strong><span class="tok-k">const</span></strong> gates_command_id_t file<span class="tok-x">[</span><span class="tok-x">]</span> <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> CMD_NEW<span class="tok-x">,</span> CMD_OPEN<span class="tok-x">,</span> <span class="tok-n">0</span><span class="tok-x">,</span> CMD_QUIT <span class="tok-x">}</span><span class="tok-x">;</span> <em><span class="tok-c">/*</span></em><em><span class="tok-c"> 0: separator </span></em><em><span class="tok-c">*/</span></em>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_set</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> GATES_LAYOUT_KIND_COLUMN</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_menubar_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>bar</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_menubar_add</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> bar</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">&amp;File</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> file</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">4</span></strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_run</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong>gates_size_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong> </strong><strong><span class="tok-n">400</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">300</span></strong><strong> </strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>gates_text_backend_builtin</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <span class="tok-x">{</span>
+        <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <span class="tok-x">}</span>
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> F10 enters menu mode, Down opens File on its first entry, Enter chooses it. </span></em><em><span class="tok-c">*/</span></em>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>press</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> GATES_KEY_F10</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong><span class="tok-t">bool</span></strong> highlighted <strong><span class="tok-x">=</span></strong> <strong>gates_menubar_highlighted</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> bar</strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">==</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>press</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> GATES_KEY_DOWN</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>press</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> GATES_KEY_ENTER</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> Alt+F opens File directly (the platform sends Alt+letter here); O chooses Open. </span></em><em><span class="tok-c">*/</span></em>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_input_mnemonic</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-s">'</span></strong><strong><span class="tok-s">f</span></strong><strong><span class="tok-s">'</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    gates_key_event_t o <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>letter <strong><span class="tok-x">=</span></strong> <span class="tok-s">'</span><span class="tok-s">O</span><span class="tok-s">'</span><span class="tok-x">,</span> <span class="tok-x">.</span>down <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span> <span class="tok-x">}</span><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_input_key</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>o</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_tree_dispatch_events</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">0</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> The keymap: rebind New, and print the shortcut as menus do. </span></em><em><span class="tok-c">*/</span></em>
+    gates_command_id_t conflict <strong><span class="tok-x">=</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_command_set_shortcut</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> CMD_NEW</strong><strong><span class="tok-x">,</span></strong>
+<strong>                                                </strong><strong><span class="tok-x">(</span></strong><strong>gates_shortcut_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong> </strong><strong><span class="tok-x">.</span></strong><strong>letter</strong><strong> </strong><strong><span class="tok-x">=</span></strong><strong> </strong><strong><span class="tok-s">'</span></strong><strong><span class="tok-s">N</span></strong><strong><span class="tok-s">'</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">.</span></strong><strong>ctrl</strong><strong> </strong><strong><span class="tok-x">=</span></strong><strong> </strong><strong><span class="tok-n">true</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">.</span></strong><strong>shift</strong><strong> </strong><strong><span class="tok-x">=</span></strong><strong> </strong><strong><span class="tok-n">true</span></strong><strong> </strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong>
+<strong>                                                </strong><strong><span class="tok-x">&amp;</span></strong><strong>conflict</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <span class="tok-x">{</span>
+        <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <span class="tok-x">}</span>
+    <strong><span class="tok-t">char</span></strong> keys<span class="tok-x">[</span><span class="tok-n">32</span><span class="tok-x">]</span><span class="tok-x">;</span>
+    gates_shortcut_t now <strong><span class="tok-x">=</span></strong> <strong>gates_command_shortcut</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> CMD_NEW</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_shortcut_format</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">&amp;</span></strong><strong>now</strong><strong><span class="tok-x">,</span></strong><strong> keys</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-k">sizeof</span></strong><strong> keys</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+
+    gates_access_info_t info<span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_access_info</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> bar</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">1</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>info</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>   <em><span class="tok-c">/*</span></em><em><span class="tok-c"> item 1: the File title </span></em><em><span class="tok-c">*/</span></em>
+    <strong>printf</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">new </span></strong><strong><span class="tok-s">%d</span></strong><strong><span class="tok-s">, open </span></strong><strong><span class="tok-s">%d</span></strong><strong><span class="tok-s">; F10 </span></strong><strong><span class="tok-s">%s</span></strong><strong><span class="tok-s"> File; access key </span></strong><strong><span class="tok-s">%.*s</span></strong><strong><span class="tok-s">; shortcut </span></strong><strong><span class="tok-s">%s</span></strong><strong><span class="tok-n">\n</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">,</span></strong><strong> runs</strong><strong><span class="tok-x">[</span></strong><strong>CMD_NEW</strong><strong><span class="tok-x">]</span></strong><strong><span class="tok-x">,</span></strong><strong> runs</strong><strong><span class="tok-x">[</span></strong><strong>CMD_OPEN</strong><strong><span class="tok-x">]</span></strong><strong><span class="tok-x">,</span></strong>
+<strong>           highlighted </strong><strong><span class="tok-x">?</span></strong><strong> </strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">highlights</span></strong><strong><span class="tok-s">"</span></strong><strong> </strong><strong><span class="tok-x">:</span></strong><strong> </strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">misses</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-t">int</span></strong><strong><span class="tok-x">)</span></strong><strong>info</strong><strong><span class="tok-x">.</span></strong><strong>access_key</strong><strong><span class="tok-x">.</span></strong><strong>size</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-k">const</span></strong><strong> </strong><strong><span class="tok-t">char</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong><span class="tok-x">)</span></strong><strong>info</strong><strong><span class="tok-x">.</span></strong><strong>access_key</strong><strong><span class="tok-x">.</span></strong><strong>ptr</strong><strong><span class="tok-x">,</span></strong>
+<strong>           keys</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong>gates_tree_destroy</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong><span class="tok-k">return</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span>
+<span class="tok-x">}</span></code></pre><h3 id="도구-막대">12.4 도구 막대<a class="plink" href="#도구-막대" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p><code>gates_toolbar_create(tree, parent, scope, &amp;bar)</code>는 작은 버튼이 늘어선 줄을 만들고, <code>gates_toolbar_add(tree, bar, id)</code>를 부를 때마다 <code>scope</code>의 명령에 묶인 버튼이 하나씩 더해진다(id 0은 구분선). 버튼은 명령의 레이블을 니모닉 표시 없이 보여 주고, 명령을 쓸 수 없는 동안은 흐리게, 명령이 체크된 동안은 눌린 모습으로 보인다. 굵게 같은 켜고 끄는 버튼은 체크된 명령이다(0.14.0 부터 강조색 테두리). 버튼은 포인터가 위에 올 때까지 평평하고, 아래에 선이 그어진 띠 위에 놓이므로 글자 버튼 줄이 탭 줄처럼 읽히지 않는다. 버튼마다 아이콘(<code>gates_command_set_icon</code>)을 달면 더 뚜렷이 구별된다.</p><p>클릭은 명령을 실행하고 키보드 초점은 그대로 둔다. 그래서 잘라내기와 붙여넣기 버튼은 사람이 입력하던 글상자에 작용한다. 키보드로는 도구 막대 전체가 Tab 정지 위치 하나이다. Left, Right, Home, End가 쓸 수 있는 버튼 사이를 옮기고, Space나 Enter가 초점이 있는 버튼을 실행한다. 도구 막대가 버튼보다 좁으면 들어가지 않는 버튼은 빠지고, 끝의 <code>>></code> 버튼이 그 명령들을 메뉴로 보여 준다.</p><h3 id="상태-줄">12.5 상태 줄<a class="plink" href="#상태-줄" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p><code>gates_statusbar_create(tree, parent, &amp;bar)</code>는 창 아래쪽을 따라 놓이는 띠를 만들고, <code>gates_statusbar_add(tree, bar, text, grow, &amp;segment)</code>는 구역 하나를 더한다. 구역은 레이블이므로 글자는 <code>gates_widget_set_text</code>로 바꾼다. 구역 사이에는 가는 선이 있고, <code>grow</code>가 있는 구역은 레이아웃 자식처럼 남는 너비를 나눠 가진다. 상태 글자는 바뀔 때마다 읽히지 않는다. 소식이 중요한 구역만 라이브 영역으로 만든다(<code>gates_node_set_live</code>).</p><h3 id="툴팁">12.6 툴팁<a class="plink" href="#툴팁" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p><code>gates_node_set_tooltip(tree, node, text)</code>는 노드에 짧은 도움말을 준다. 포인터가 <code>GATES_TOOLTIP_DELAY_MS</code>(500 ms) 동안 머물거나 키보드 초점이 온 뒤 그만큼 지나면 노드 아래(창 아래쪽 가까이에서는 위)의 작은 상자에 나타나고, 누름, 키, 포인터나 초점이 떠날 때, 그리고 <code>GATES_TOOLTIP_SHOW_MS</code>가 지나면 숨는다. 툴팁 하나가 보이는 동안 다른 툴팁으로 옮기면 곧바로 바뀐다. 도구 막대 버튼은 따로 부탁하지 않아도 명령의 레이블과 단축키로 된 툴팁을 가진다(<code>"Paste (Ctrl+V)"</code>). 툴팁은 입력을 받지 않으며, 화면 낭독기는 그 글자를 노드의 도움말로 읽고, 보이는 툴팁은 열릴 때 알려지는 ToolTip 요소이기도 하다. 모달 대화상자가 열리면 툴팁은 숨는다. 툴팁은 트리의 시계로 시간을 재며, 포인터가 올라가 있거나 초점이 있는 노드에 툴팁이 없는 동안에는 아무것도 재지 않는다.</p><pre><code data-lang="c"><em><span class="tok-c">/*</span></em><em><span class="tok-c"> manual example (host): a toolbar, a status bar and a tooltip.</span></em>
+<em><span class="tok-c"> </span></em><em><span class="tok-c">*</span></em><em><span class="tok-c"> expect: pasted 1, focus kept; tooltip "Paste (Ctrl+V)" after 500 ms; status Pasted </span></em><em><span class="tok-c">*/</span></em>
+<strong><span class="tok-k">#include</span></strong><span class="tok-p"> </span><span class="tok-s">&lt;</span><span class="tok-s">gates/gates.h</span><span class="tok-s">></span>
+
+<strong><span class="tok-k">#include</span></strong><span class="tok-p"> </span><span class="tok-s">&lt;</span><span class="tok-s">stdio.h</span><span class="tok-s">></span>
+<strong><span class="tok-k">#include</span></strong><span class="tok-p"> </span><span class="tok-s">&lt;</span><span class="tok-s">string.h</span><span class="tok-s">></span>
+
+<strong><span class="tok-t">enum</span></strong> <span class="tok-x">{</span> CMD_CUT <strong><span class="tok-x">=</span></strong> <span class="tok-n">1</span><span class="tok-x">,</span> CMD_PASTE <span class="tok-x">}</span><span class="tok-x">;</span>
+
+<strong><span class="tok-t">typedef</span></strong> <strong><span class="tok-t">struct</span></strong> app_t <span class="tok-x">{</span>
+    gates_node_t status<span class="tok-x">;</span>
+    <strong><span class="tok-t">int</span></strong> pasted<span class="tok-x">;</span>
+<span class="tok-x">}</span> <strong><span class="tok-t">app_t</span></strong><span class="tok-x">;</span>
+
+<strong><span class="tok-k">static</span></strong> <strong><span class="tok-t">void</span></strong> <strong>on_command</strong><span class="tok-x">(</span>gates_tree_t <strong><span class="tok-x">*</span></strong>tree<span class="tok-x">,</span> gates_command_id_t id<span class="tok-x">,</span> <strong><span class="tok-t">void</span></strong> <strong><span class="tok-x">*</span></strong>user<span class="tok-x">)</span> <span class="tok-x">{</span>
+    app_t <strong><span class="tok-x">*</span></strong>a <strong><span class="tok-x">=</span></strong> user<span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span>id <strong><span class="tok-x">==</span></strong> CMD_PASTE<span class="tok-x">)</span> <span class="tok-x">{</span>
+        a<span class="tok-x">-></span>pasted<strong><span class="tok-x">++</span></strong><span class="tok-x">;</span>
+        <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_widget_set_text</strong><strong><span class="tok-x">(</span></strong><strong>tree</strong><strong><span class="tok-x">,</span></strong><strong> a</strong><strong><span class="tok-x">-></span></strong><strong>status</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">Pasted</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <span class="tok-x">}</span>
+<span class="tok-x">}</span>
+
+<em><span class="tok-c">/*</span></em><em><span class="tok-c"> A test clock: a window's tree has a real one. </span></em><em><span class="tok-c">*/</span></em>
+<strong><span class="tok-k">static</span></strong> gates_u64 now_ms<span class="tok-x">;</span>
+<strong><span class="tok-k">static</span></strong> gates_u64 <strong>clock_now</strong><span class="tok-x">(</span><strong><span class="tok-t">void</span></strong> <strong><span class="tok-x">*</span></strong>ctx<span class="tok-x">)</span> <span class="tok-x">{</span> <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span>ctx<span class="tok-x">;</span> <strong><span class="tok-k">return</span></strong> now_ms<span class="tok-x">;</span> <span class="tok-x">}</span>
+<strong><span class="tok-k">static</span></strong> <strong><span class="tok-t">void</span></strong> <strong>clock_changed</strong><span class="tok-x">(</span><strong><span class="tok-t">void</span></strong> <strong><span class="tok-x">*</span></strong>ctx<span class="tok-x">)</span> <span class="tok-x">{</span> <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span>ctx<span class="tok-x">;</span> <span class="tok-x">}</span>
+
+<strong><span class="tok-t">int</span></strong> <strong>main</strong><span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span> <span class="tok-x">{</span>
+    gates_tree_t <strong><span class="tok-x">*</span></strong>t <strong><span class="tok-x">=</span></strong> nullptr<span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_tree_create</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">&amp;</span></strong><strong><span class="tok-x">(</span></strong><strong>gates_tree_desc_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong><span class="tok-n">0</span></strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <strong>gates_tree_set_clock</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> clock_now</strong><strong><span class="tok-x">,</span></strong><strong> clock_changed</strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    gates_node_t root <strong><span class="tok-x">=</span></strong> <strong>gates_tree_root</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> bar<span class="tok-x">,</span> body<span class="tok-x">,</span> status_bar<span class="tok-x">;</span>
+    app_t a <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span><span class="tok-n">0</span><span class="tok-x">}</span><span class="tok-x">;</span>
+    gates_command_desc_t cmds<span class="tok-x">[</span><span class="tok-x">]</span> <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span>
+        <span class="tok-x">{</span> <span class="tok-x">.</span>id <strong><span class="tok-x">=</span></strong> CMD_CUT<span class="tok-x">,</span> <span class="tok-x">.</span>label <strong><span class="tok-x">=</span></strong> <strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">Cu&amp;t</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> <span class="tok-x">.</span>shortcut <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>key <strong><span class="tok-x">=</span></strong> GATES_KEY_X<span class="tok-x">,</span> <span class="tok-x">.</span>ctrl <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span> <span class="tok-x">}</span><span class="tok-x">,</span>
+          <span class="tok-x">.</span>enabled <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span><span class="tok-x">,</span> <span class="tok-x">.</span>invoke <strong><span class="tok-x">=</span></strong> on_command<span class="tok-x">,</span> <span class="tok-x">.</span>user <strong><span class="tok-x">=</span></strong> <strong><span class="tok-x">&amp;</span></strong>a <span class="tok-x">}</span><span class="tok-x">,</span>
+        <span class="tok-x">{</span> <span class="tok-x">.</span>id <strong><span class="tok-x">=</span></strong> CMD_PASTE<span class="tok-x">,</span> <span class="tok-x">.</span>label <strong><span class="tok-x">=</span></strong> <strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">&amp;Paste</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> <span class="tok-x">.</span>shortcut <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>key <strong><span class="tok-x">=</span></strong> GATES_KEY_V<span class="tok-x">,</span> <span class="tok-x">.</span>ctrl <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span> <span class="tok-x">}</span><span class="tok-x">,</span>
+          <span class="tok-x">.</span>enabled <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span><span class="tok-x">,</span> <span class="tok-x">.</span>invoke <strong><span class="tok-x">=</span></strong> on_command<span class="tok-x">,</span> <span class="tok-x">.</span>user <strong><span class="tok-x">=</span></strong> <strong><span class="tok-x">&amp;</span></strong>a <span class="tok-x">}</span><span class="tok-x">,</span>
+    <span class="tok-x">}</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_set</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> GATES_LAYOUT_KIND_COLUMN</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_command_register</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>cmds</strong><strong><span class="tok-x">[</span></strong><strong><span class="tok-n">0</span></strong><strong><span class="tok-x">]</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_command_register</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>cmds</strong><strong><span class="tok-x">[</span></strong><strong><span class="tok-n">1</span></strong><strong><span class="tok-x">]</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_toolbar_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>bar</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_toolbar_add</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> bar</strong><strong><span class="tok-x">,</span></strong><strong> CMD_CUT</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_toolbar_add</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> bar</strong><strong><span class="tok-x">,</span></strong><strong> CMD_PASTE</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_textbox_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">30</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>body</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_node_set_access_name</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> body</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">Text</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_set_child_grow</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> body</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">1</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_statusbar_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>status_bar</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_statusbar_add</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> status_bar</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">Ready</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">1</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>a</strong><strong><span class="tok-x">.</span></strong><strong>status</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">||</span></strong>
+        <strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_run</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong>gates_size_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong> </strong><strong><span class="tok-n">400</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">300</span></strong><strong> </strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>gates_text_backend_builtin</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <span class="tok-x">{</span>
+        <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <span class="tok-x">}</span>
+    <strong>gates_tree_set_focus</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> body</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> Find the Paste button through the accessibility model: item 2 of the bar. </span></em><em><span class="tok-c">*/</span></em>
+    gates_access_info_t info<span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_access_info</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> bar</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">2</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>info</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    gates_point_t p <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> info<span class="tok-x">.</span>bounds<span class="tok-x">.</span>x <strong><span class="tok-x">+</span></strong> info<span class="tok-x">.</span>bounds<span class="tok-x">.</span>w <strong><span class="tok-x">/</span></strong> <span class="tok-n">2</span><span class="tok-x">,</span> info<span class="tok-x">.</span>bounds<span class="tok-x">.</span>y <strong><span class="tok-x">+</span></strong> info<span class="tok-x">.</span>bounds<span class="tok-x">.</span>h <strong><span class="tok-x">/</span></strong> <span class="tok-n">2</span> <span class="tok-x">}</span><span class="tok-x">;</span>
+
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> Rest the pointer on it: the tooltip shows after GATES_TOOLTIP_DELAY_MS. </span></em><em><span class="tok-c">*/</span></em>
+    gates_pointer_event_t move <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>action <strong><span class="tok-x">=</span></strong> GATES_POINTER_MOVE<span class="tok-x">,</span> <span class="tok-x">.</span>pos <strong><span class="tok-x">=</span></strong> p <span class="tok-x">}</span><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_input_pointer</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>move</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    now_ms <strong><span class="tok-x">+=</span></strong> GATES_TOOLTIP_DELAY_MS<span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_tree_run_timers</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    gates_str_t tip <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span><span class="tok-n">0</span><span class="tok-x">}</span><span class="tok-x">;</span>
+    <strong><span class="tok-t">char</span></strong> tip_text<span class="tok-x">[</span><span class="tok-n">64</span><span class="tok-x">]</span> <strong><span class="tok-x">=</span></strong> <span class="tok-s">"</span><span class="tok-s">"</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong>gates_tooltip_shown</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>tip</strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong> tip<span class="tok-x">.</span>size <strong><span class="tok-x">&lt;</span></strong> <strong><span class="tok-k">sizeof</span></strong> tip_text<span class="tok-x">)</span> <span class="tok-x">{</span>
+        <strong>memcpy</strong><strong><span class="tok-x">(</span></strong><strong>tip_text</strong><strong><span class="tok-x">,</span></strong><strong> tip</strong><strong><span class="tok-x">.</span></strong><strong>ptr</strong><strong><span class="tok-x">,</span></strong><strong> tip</strong><strong><span class="tok-x">.</span></strong><strong>size</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <span class="tok-x">}</span>
+
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> A click invokes the command; the focus stays in the text box. </span></em><em><span class="tok-c">*/</span></em>
+    gates_pointer_event_t down <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>action <strong><span class="tok-x">=</span></strong> GATES_POINTER_DOWN<span class="tok-x">,</span> <span class="tok-x">.</span>button <strong><span class="tok-x">=</span></strong> GATES_BUTTON_LEFT<span class="tok-x">,</span> <span class="tok-x">.</span>pos <strong><span class="tok-x">=</span></strong> p <span class="tok-x">}</span><span class="tok-x">;</span>
+    gates_pointer_event_t up <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>action <strong><span class="tok-x">=</span></strong> GATES_POINTER_UP<span class="tok-x">,</span> <span class="tok-x">.</span>button <strong><span class="tok-x">=</span></strong> GATES_BUTTON_LEFT<span class="tok-x">,</span> <span class="tok-x">.</span>pos <strong><span class="tok-x">=</span></strong> p <span class="tok-x">}</span><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_input_pointer</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>down</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_input_pointer</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>up</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_tree_dispatch_events</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">0</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+
+    gates_str_t s <strong><span class="tok-x">=</span></strong> <strong>gates_widget_text</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> a</strong><strong><span class="tok-x">.</span></strong><strong>status</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong>printf</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">pasted </span></strong><strong><span class="tok-s">%d</span></strong><strong><span class="tok-s">, focus </span></strong><strong><span class="tok-s">%s</span></strong><strong><span class="tok-s">; tooltip </span></strong><strong><span class="tok-n">\"</span></strong><strong><span class="tok-s">%s</span></strong><strong><span class="tok-n">\"</span></strong><strong><span class="tok-s"> after </span></strong><strong><span class="tok-s">%u</span></strong><strong><span class="tok-s"> ms; status </span></strong><strong><span class="tok-s">%.*s</span></strong><strong><span class="tok-n">\n</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">,</span></strong><strong> a</strong><strong><span class="tok-x">.</span></strong><strong>pasted</strong><strong><span class="tok-x">,</span></strong>
+<strong>           </strong><strong>gates_node_eq</strong><strong><span class="tok-x">(</span></strong><strong>gates_tree_focus</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> body</strong><strong><span class="tok-x">)</span></strong><strong> </strong><strong><span class="tok-x">?</span></strong><strong> </strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">kept</span></strong><strong><span class="tok-s">"</span></strong><strong> </strong><strong><span class="tok-x">:</span></strong><strong> </strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">moved</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">,</span></strong><strong> tip_text</strong><strong><span class="tok-x">,</span></strong><strong> GATES_TOOLTIP_DELAY_MS</strong><strong><span class="tok-x">,</span></strong>
+<strong>           </strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-t">int</span></strong><strong><span class="tok-x">)</span></strong><strong>s</strong><strong><span class="tok-x">.</span></strong><strong>size</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-k">const</span></strong><strong> </strong><strong><span class="tok-t">char</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong><span class="tok-x">)</span></strong><strong>s</strong><strong><span class="tok-x">.</span></strong><strong>ptr</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong>gates_tree_destroy</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong><span class="tok-k">return</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span>
+<span class="tok-x">}</span></code></pre><h3 id="탭">12.7 탭<a class="plink" href="#탭" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p><code>gates_tabs_create(tree, parent, &amp;tabs)</code>는 페이지 위에 제목이 늘어선 띠를 만들고, <code>gates_tabs_add(tree, tabs, title, &amp;page)</code>를 부를 때마다 탭 하나가 더해지며 그 페이지를 돌려준다. 페이지는 컨트롤을 담는 세로 패널이다. 한 번에 한 페이지만 보이고, 다른 페이지의 컨트롤은 포인터, 키보드, 보조 기술이 닿지 않는다. 고른 탭과 그 페이지는 한 장이다(0.14.0). 페이지에 테두리가 둘리고, 고른 탭은 위쪽에 강조색 막대를 달고 페이지로 열리며, 다른 탭은 그 뒤의 윤곽선이다.</p><p>띠 전체가 Tab 정지 위치 하나이다. Left, Right, Home, End는 곧바로 고르고, Ctrl+Tab과 Ctrl+Shift+Tab(또는 Ctrl+PgDn과 Ctrl+PgUp)은 탭 안 어디서나 바꾸며 끝에서 처음으로 돌아간다. 클릭은 고르고 띠에 초점을 주며, 제목의 니모닉은 그 탭을 고른다. 초점이 사라지는 페이지에 있었으면 새 페이지의 첫 컨트롤로, 없으면 띠로 옮겨 간다. 사람이 바꾸면 탭 노드에 GATES_EVENT_VALUE_CHANGED가 오고 <code>result</code>는 새 번호이다. <code>gates_tabs_set_selected</code>는 조용히 바꾼다. 제목이 다 들어가지 않으면 띠는 온전한 제목만, 늘 고른 탭을 포함해 보이고 <code>>></code> 버튼을 둔다. 그 버튼을 누르거나 띠에서 Alt+Down 을 누르면 고른 탭에 표시가 된 모든 탭의 메뉴가 열린다.</p><h3 id="배치-기억하기">12.8 배치 기억하기<a class="plink" href="#배치-기억하기" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p>분할선을 끌고, 탭을 고르고, 열을 넓히고, 스크롤한 사람은 다음에도 그대로이기를 바란다. <code>gates_state_save</code>는 자동화 id가 있는 모든 노드의 그런 배치를 글자로 적고(<code>split</code>, <code>tabs</code>, <code>columns</code>, <code>scroll</code> 줄), <code>gates_state_load</code>는 그 글자를 새로 만든 트리에 적용한다. 글자를 어디에 둘지는 프로그램이 정하며, 보통 설정 옆의 파일이다. id가 열쇠이므로 판이 바뀌어도 id를 그대로 둔다. 더는 맞지 않는 줄은 건너뛰므로 오래된 파일이 새 프로그램을 망가뜨리지 않는다. Windows에서는 <code>gates_window_placement</code>와 <code>gates_window_set_placement</code>가 창의 위치, 크기, 최대화 상태를 같은 방식으로 다루고, 모니터가 사라진 창은 가장 가까운 모니터로 데려온다.</p><pre><code data-lang="c"><em><span class="tok-c">/*</span></em><em><span class="tok-c"> manual example (host): tabs, and state kept between runs.</span></em>
+<em><span class="tok-c"> </span></em><em><span class="tok-c">*</span></em><em><span class="tok-c"> expect: tab 1 (Advanced) after Ctrl+Tab; saved 2 lines; next run: tab 1, split 700 </span></em><em><span class="tok-c">*/</span></em>
+<strong><span class="tok-k">#include</span></strong><span class="tok-p"> </span><span class="tok-s">&lt;</span><span class="tok-s">gates/gates.h</span><span class="tok-s">></span>
+
+<strong><span class="tok-k">#include</span></strong><span class="tok-p"> </span><span class="tok-s">&lt;</span><span class="tok-s">stdio.h</span><span class="tok-s">></span>
+
+<em><span class="tok-c">/*</span></em><em><span class="tok-c"> Builds the same window each run: tabs and a split, both with automation ids. </span></em><em><span class="tok-c">*/</span></em>
+<strong><span class="tok-k">static</span></strong> <strong><span class="tok-t">bool</span></strong> <strong>build</strong><span class="tok-x">(</span>gates_tree_t <strong><span class="tok-x">*</span></strong><strong><span class="tok-x">*</span></strong>out<span class="tok-x">,</span> gates_node_t <strong><span class="tok-x">*</span></strong>tabs<span class="tok-x">,</span> gates_node_t <strong><span class="tok-x">*</span></strong>split<span class="tok-x">,</span> gates_node_t <strong><span class="tok-x">*</span></strong>apply<span class="tok-x">)</span> <span class="tok-x">{</span>
+    gates_tree_t <strong><span class="tok-x">*</span></strong>t <strong><span class="tok-x">=</span></strong> nullptr<span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_tree_create</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">&amp;</span></strong><strong><span class="tok-x">(</span></strong><strong>gates_tree_desc_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong><span class="tok-n">0</span></strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">false</span><span class="tok-x">;</span>
+    gates_node_t root <strong><span class="tok-x">=</span></strong> <strong>gates_tree_root</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">,</span> page<span class="tok-x">,</span> left<span class="tok-x">,</span> right<span class="tok-x">,</span> reset<span class="tok-x">;</span>
+    <strong><span class="tok-t">bool</span></strong> ok <strong><span class="tok-x">=</span></strong> <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_set</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> GATES_LAYOUT_KIND_COLUMN</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_tabs_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> tabs</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_tabs_add</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong>tabs</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">&amp;General</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>page</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_button_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> page</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">Apply</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">,</span></strong><strong> apply</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_tabs_add</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong>tabs</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">&amp;Advanced</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>page</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_button_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> page</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">Reset</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>reset</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_node_set_automation_id</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong>tabs</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">settings.tabs</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_panel_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> root</strong><strong><span class="tok-x">,</span></strong><strong> split</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_set</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong>split</strong><strong><span class="tok-x">,</span></strong><strong> GATES_LAYOUT_KIND_SPLIT</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_panel_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong>split</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>left</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_panel_create</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong>split</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>right</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_node_set_automation_id</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong>split</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>GATES_STR</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">main.split</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong> <strong><span class="tok-x">&amp;&amp;</span></strong>
+              <strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_run</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong>gates_size_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong> </strong><strong><span class="tok-n">400</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">300</span></strong><strong> </strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>gates_text_backend_builtin</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong><span class="tok-x">*</span></strong>out <strong><span class="tok-x">=</span></strong> t<span class="tok-x">;</span>
+    <strong><span class="tok-k">return</span></strong> ok<span class="tok-x">;</span>
+<span class="tok-x">}</span>
+
+<strong><span class="tok-t">int</span></strong> <strong>main</strong><span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span> <span class="tok-x">{</span>
+    gates_tree_t <strong><span class="tok-x">*</span></strong>t<span class="tok-x">;</span>
+    gates_node_t tabs<span class="tok-x">,</span> split<span class="tok-x">,</span> apply<span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>build</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">&amp;</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>tabs</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>split</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>apply</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> The person works in General, then Ctrl+Tab switches to Advanced. </span></em><em><span class="tok-c">*/</span></em>
+    <strong>gates_tree_set_focus</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> apply</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    gates_key_event_t ctrl_tab <strong><span class="tok-x">=</span></strong> <span class="tok-x">{</span> <span class="tok-x">.</span>key <strong><span class="tok-x">=</span></strong> GATES_KEY_TAB<span class="tok-x">,</span> <span class="tok-x">.</span>ctrl <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span><span class="tok-x">,</span> <span class="tok-x">.</span>down <strong><span class="tok-x">=</span></strong> <span class="tok-n">true</span> <span class="tok-x">}</span><span class="tok-x">;</span>
+    <span class="tok-x">(</span><strong><span class="tok-t">void</span></strong><span class="tok-x">)</span><strong>gates_input_key</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>ctrl_tab</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    gates_u32 now <strong><span class="tok-x">=</span></strong> <strong>gates_tabs_selected</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> tabs</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    gates_str_t title <strong><span class="tok-x">=</span></strong> <strong>gates_tabs_title</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> tabs</strong><strong><span class="tok-x">,</span></strong><strong> now</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> ...and drags the split. Save the state (a real program writes it to a file). </span></em><em><span class="tok-c">*/</span></em>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_layout_set_split</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> split</strong><strong><span class="tok-x">,</span></strong><strong> GATES_SPLIT_HORIZONTAL</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-n">700</span></strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    gates_u8 text<span class="tok-x">[</span><span class="tok-n">256</span><span class="tok-x">]</span><span class="tok-x">;</span>
+    gates_usize_t len <strong><span class="tok-x">=</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_state_save</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> text</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-k">sizeof</span></strong><strong> text</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>len</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <strong><span class="tok-t">int</span></strong> lines <strong><span class="tok-x">=</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">for</span></strong> <span class="tok-x">(</span>gates_usize_t i <strong><span class="tok-x">=</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span> i <strong><span class="tok-x">&lt;</span></strong> len<span class="tok-x">;</span> i<strong><span class="tok-x">++</span></strong><span class="tok-x">)</span> lines <strong><span class="tok-x">+=</span></strong> text<span class="tok-x">[</span>i<span class="tok-x">]</span> <strong><span class="tok-x">==</span></strong> <span class="tok-s">'</span><span class="tok-n">\n</span><span class="tok-s">'</span> <strong><span class="tok-x">&amp;&amp;</span></strong> i <strong><span class="tok-x">></span></strong> <span class="tok-n">16</span><span class="tok-x">;</span>
+    <strong>gates_tree_destroy</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+
+    <em><span class="tok-c">/*</span></em><em><span class="tok-c"> The next run builds the window again and loads what was saved. </span></em><em><span class="tok-c">*/</span></em>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>build</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-x">&amp;</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>tabs</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>split</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">&amp;</span></strong><strong>apply</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <strong><span class="tok-k">if</span></strong> <span class="tok-x">(</span><strong><span class="tok-x">!</span></strong><strong>gates_is_ok</strong><strong><span class="tok-x">(</span></strong><strong>gates_state_load</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong>gates_str_t</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">{</span></strong><strong> </strong><strong><span class="tok-x">.</span></strong><strong>ptr</strong><strong> </strong><strong><span class="tok-x">=</span></strong><strong> text</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">.</span></strong><strong>size</strong><strong> </strong><strong><span class="tok-x">=</span></strong><strong> len </strong><strong><span class="tok-x">}</span></strong><strong><span class="tok-x">,</span></strong><strong> nullptr</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">)</span> <strong><span class="tok-k">return</span></strong> <span class="tok-n">1</span><span class="tok-x">;</span>
+    <strong>printf</strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-s">tab </span></strong><strong><span class="tok-s">%u</span></strong><strong><span class="tok-s"> (</span></strong><strong><span class="tok-s">%.*s</span></strong><strong><span class="tok-s">) after Ctrl+Tab; saved </span></strong><strong><span class="tok-s">%d</span></strong><strong><span class="tok-s"> lines; next run: tab </span></strong><strong><span class="tok-s">%u</span></strong><strong><span class="tok-s">, split </span></strong><strong><span class="tok-s">%d</span></strong><strong><span class="tok-n">\n</span></strong><strong><span class="tok-s">"</span></strong><strong><span class="tok-x">,</span></strong><strong> now</strong><strong><span class="tok-x">,</span></strong>
+<strong>           </strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-t">int</span></strong><strong><span class="tok-x">)</span></strong><strong>title</strong><strong><span class="tok-x">.</span></strong><strong>size</strong><strong> </strong><strong><span class="tok-x">-</span></strong><strong> </strong><strong><span class="tok-n">1</span></strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong><span class="tok-x">(</span></strong><strong><span class="tok-k">const</span></strong><strong> </strong><strong><span class="tok-t">char</span></strong><strong> </strong><strong><span class="tok-x">*</span></strong><strong><span class="tok-x">)</span></strong><strong>title</strong><strong><span class="tok-x">.</span></strong><strong>ptr</strong><strong> </strong><strong><span class="tok-x">+</span></strong><strong> </strong><strong><span class="tok-n">1</span></strong><strong><span class="tok-x">,</span></strong><strong> lines</strong><strong><span class="tok-x">,</span></strong><strong> </strong><strong>gates_tabs_selected</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> tabs</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">,</span></strong>
+<strong>           </strong><strong>gates_layout_split_ratio</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">,</span></strong><strong> split</strong><strong><span class="tok-x">)</span></strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong>gates_tree_destroy</strong><strong><span class="tok-x">(</span></strong><strong>t</strong><strong><span class="tok-x">)</span></strong><span class="tok-x">;</span>
+    <strong><span class="tok-k">return</span></strong> <span class="tok-n">0</span><span class="tok-x">;</span>
+<span class="tok-x">}</span></code></pre><h3 id="접근성">12.9 접근성<a class="plink" href="#접근성" aria-label="이 절의 주소" title="이 절의 주소">#</a></h3><p>메뉴 막대는 MenuBar 요소이고 그 제목은 ExpandCollapse가 있는 메뉴 항목이다. 메뉴 모드에서는 강조된 제목이 키보드 초점을 가진다. 니모닉이 있는 컨트롤은 모두 그것을 접근 키로 알린다("Alt+F", 열린 메뉴의 항목은 글자만). 메뉴 항목과 명령에 묶인 버튼은 명령의 단축키를 가속 키로 알리며, 접근성 이름에는 <code>&amp;</code> 표시가 들어가지 않는다. 도구 막대는 버튼을 항목으로 가진 ToolBar 요소이고(구분선은 항목이 아니며, <code>>></code>는 보이는 동안 More라는 항목이다), 상태 줄은 구역을 글자로 가진 StatusBar 요소이다. 탭 띠는 제목을 SelectionItem이 있는 TabItem 항목으로 가진 Tab 요소이고, 각 페이지는 탭 이름을 가진 그룹이다.</p>
+<div class="nav"><a href="manual-11-deployment.html">← 이전</a><span class="sp"></span><a href="index.html">목차로</a><span class="sp"></span><a href="manual-13-numbers-layouts.html">다음 →</a></div>
+</div></main>
+<script>(function(){var b=document.querySelector('.menu-btn'),p=document.getElementById('here-panel');function open(o){if(!p)return;p.hidden=!o;if(b)b.setAttribute('aria-expanded',o);}if(b)b.addEventListener('click',function(){open(p.hidden);});if(p)p.addEventListener('click',function(e){if(e.target.tagName==='A'&&e.target.getAttribute('href').charAt(0)==='#')open(false);});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&p&&!p.hidden){open(false);if(b)b.focus();}});document.addEventListener('click',function(e){if(p&&!p.hidden&&!p.contains(e.target)&&!(b&&b.contains(e.target)))open(false);});var bk=document.querySelector('.bar .back');if(bk)bk.addEventListener('click',function(e){if(history.length>1&&document.referrer){e.preventDefault();history.back();}});var box=document.getElementById('setbox');if(!box)return;var r=document.documentElement;function load(){try{return JSON.parse(localStorage.getItem('doc-read')||'{}');}catch(e){return {};}}function save(s){try{localStorage.setItem('doc-read',JSON.stringify(s));}catch(e){}}function css(n){return getComputedStyle(r).getPropertyValue(n).trim();}function col(i,v){var e=document.getElementById(i);if(e)e.value=v;}function paint(){var s=load();var t=s.theme||'auto',w=s.width==='fit'?'fit':'960';[].forEach.call(box.querySelectorAll('.segb[data-theme]'),function(x){x.setAttribute('aria-pressed',x.dataset.theme===t);});[].forEach.call(box.querySelectorAll('.segb[data-width]'),function(x){x.setAttribute('aria-pressed',x.dataset.width===w);});var ly=s.layout||'auto';[].forEach.call(box.querySelectorAll('.segb[data-layout]'),function(x){x.setAttribute('aria-pressed',x.dataset.layout===ly);});col('s-fg',s.fg||hex(css('--fg')));col('s-bg',s.bg||hex(css('--bg')));col('s-link',s.link||hex(css('--link')));}function hex(v){var m=v.match(/^rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/);if(!m)return v.charAt(0)==='#'?v:'#000000';return '#'+[1,2,3].map(function(i){return ('0'+parseInt(m[i],10).toString(16)).slice(-2);}).join('');}paint();[].forEach.call(box.querySelectorAll('.segb[data-width]'),function(x){x.addEventListener('click',function(){var s=load();if(x.dataset.width==='fit'){s.width='fit';r.setAttribute('data-measure','fit');}else{delete s.width;r.removeAttribute('data-measure');}save(s);setTimeout(paint,0);});});[].forEach.call(box.querySelectorAll('.segb[data-layout]'),function(x){x.addEventListener('click',function(){var s=load(),v=x.dataset.layout;if(v==='auto'){delete s.layout;r.removeAttribute('data-layout');}else{s.layout=v;r.setAttribute('data-layout',v);}save(s);var m=document.querySelector('meta[name=viewport]');var want=v==='desktop'?'width=1100':'width=device-width, initial-scale=1';if(m&&m.getAttribute('content')!==want)location.reload();else setTimeout(paint,0);});});[].forEach.call(box.querySelectorAll('.segb[data-theme]'),function(x){x.addEventListener('click',function(){var s=load();s.theme=x.dataset.theme;delete s.fg;delete s.bg;delete s.link;save(s);['--fg','--bg','--link'].forEach(function(n){r.style.removeProperty(n);});if(s.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',s.theme);setTimeout(paint,0);});});[['s-fg','--fg','fg'],['s-bg','--bg','bg'],['s-link','--link','link']].forEach(function(a){var e=document.getElementById(a[0]);if(e)e.addEventListener('input',function(){var s=load();s[a[2]]=this.value;save(s);r.style.setProperty(a[1],this.value);});});})();</script><script>
+(function(){
+  var q=document.getElementById('q'), out=document.getElementById('qr');
+  if(!q||!out) return;
+  var data=null, NONE="\ucc3e\uc740 \uac83\uc774 \uc5c6\ub2e4";
+  function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+  function run(){
+    var v=q.value.trim().toLowerCase();
+    out.innerHTML='';
+    if(!v||!data) return;
+    var hits=[];
+    for(var i=0;i<data.length && hits.length<40;i++){
+      if(data[i][0].toLowerCase().indexOf(v)>=0) hits.push(data[i]);
+    }
+    if(!hits.length){ out.innerHTML='<li>'+NONE+'</li>'; return; }
+    out.innerHTML=hits.map(function(h){
+      return '<li><a href="'+h[1]+'">'+esc(h[0])+'</a>'+
+             (h[2]?'<span class="where">'+esc(h[2])+'</span>':'')+'</li>';
+    }).join('');
+  }
+  q.addEventListener('input',function(){
+    if(data){ run(); return; }
+    fetch('search-index.json').then(function(r){return r.json();})
+      .then(function(j){ data=j; run(); })
+      .catch(function(){ out.innerHTML='<li>'+NONE+'</li>'; });
+  });
+})();
+</script></body></html>
