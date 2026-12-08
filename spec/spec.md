@@ -1,4 +1,4 @@
-# gates Specification (v0.16.0)
+# gates Specification (v0.16.1)
 
 This document states what gates guarantees: the contract a program may rely on. The manual
 (`manual/`) teaches how to use gates; the public headers (`include/gates/*.h`) give every
@@ -124,7 +124,7 @@ Consequences a program can rely on:
 
 ## 7. Controls
 
-The set is finite; manual chapter 2 lists every control with what a person does with it, its
+The set is finite; manual chapter 3 lists every control with what a person does with it, its
 keys, its events and its accessibility role. Each control is one node, including views of any
 size and multi-line editors; controls that draw their own parts (radio options, menu entries,
 view rows, tabs, toolbar buttons) expose those parts as virtual items (section 11), never as a

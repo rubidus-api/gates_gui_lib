@@ -278,28 +278,12 @@ bench: lib-host
 
 # the manual. manual-sync copies every example file into the blocks that print it;
 # manual-check fails when a block, the Korean edition or an example build disagrees, when a
-# public function has no comment, or when the API reference (chapter 14) is not what the
+# public function has no comment, or when the API reference (chapter 15) is not what the
 # headers make (sh tests/api_reference.sh write regenerates it).
-# The manual as a book (0.10.0): a PDF of the guide (chapters 0-13) per language and a web
-# edition of everything (with chapter 14). Needs Python 3, Typst and the fonts manual/book/build.py
-# names (TYPST=..., FONT_PATH=... or TYPST_FONT_PATHS).
-manual-book:
-	python3 manual/book/build.py --out $(BUILD)/book
-
-# The web edition as the repository's GitHub Pages site: docs/ (Pages: deploy from main, /docs) holds
-# only public files: what `manual-book` makes (no PDFs there) and docs/download/, the release's PDFs
-# and small zips (the sdk, the sources, the web edition; the 17 MB examples zip stays a release
-# asset) with an index page. Needs the release files in dist/ (see the release notes of the
-# project); run after the release, commit docs/. Only the newest version is kept.
-manual-pages: manual-book
-	rm -rf docs
-	mkdir -p docs/download
-	cp -R $(BUILD)/book/. docs/
-	rm -f docs/*.pdf
-	touch docs/.nojekyll
-	cp dist/gates-manual-$(VERSION)-en.pdf dist/gates-manual-$(VERSION)-ko.pdf \
-	   dist/gates-$(VERSION)-sdk.zip dist/gates-$(VERSION)-src.zip dist/gates-$(VERSION)-manual-web.zip docs/download/
-	sh tests/pages_downloads.sh $(VERSION) > docs/download/index.html
+# The manual's PDFs (en, ko) and web edition, and the GitHub Pages site in docs/ (Pages: deploy from
+# main, /docs; docs/download/ holds the release's PDFs and small zips with an index page made by
+# tests/pages_downloads.sh), are built by the maintainers' documentation kit from manual/ and
+# manual-ko/ (since 0.16.0; before, manual/book/build.py). docs/ is committed after a release.
 
 manual-sync:
 	sh tests/manual_check.sh sync
@@ -327,4 +311,4 @@ $(WIN_BUILD)/%.exe: examples/%/main.c $(CORE_SRC) $(WIN32_SRC) $(PROVEN_SRC) $(W
 		-lgdi32 -luser32 -limm32 -ldwmapi -ladvapi32 \
 		-luiautomationcore -lole32 -loleaut32 -luuid -mwindows -o $@
 
-.PHONY: all test check-core clean win lib lib-host lib-win dist dist-bin install package-check bench manual-sync manual-check manual-book
+.PHONY: all test check-core clean win lib lib-host lib-win dist dist-bin install package-check bench manual-sync manual-check

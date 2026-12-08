@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.16.1] - 2026-12-08
+
+A documentation release: the manual renumbered and built like the other projects' manuals. The
+library is unchanged but for its version.
+
+### Changed
+
+- The manual's chapters are numbered from 1: Start here is chapter 1 and the API reference
+  chapter 15 (`manual/manual-01-start-here.md` .. `manual-15-api-reference.md`, every cross
+  reference one up). The old web addresses (`manual-00-start-here.html`, the Korean
+  `manual-NN-*-ko.html`) redirect to the new pages.
+- The web edition and the PDFs are made by the documentation kit the other projects use: a bar
+  with Back, Prev, Contents and Next, one settings panel (language, text width, layout, theme,
+  colours), contents that flow in two columns, and the API reference in the PDF too.
+  `manual/book/` and the `manual-book` / `manual-pages` make targets are gone.
+- The project home page shows the gates icon, a door ajar.
+
 ## [0.16.0] - 2026-12-08
 
 Tables a person types into, sorted tables, and focus that is plain to see.

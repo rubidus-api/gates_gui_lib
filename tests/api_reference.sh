@@ -1,7 +1,7 @@
 #!/bin/sh
-# the API reference (manual chapter 14), made from the public headers. Run from the
+# the API reference (manual chapter 15), made from the public headers. Run from the
 # repository root.
-#   sh tests/api_reference.sh write   regenerate manual/manual-14-api-reference.md
+#   sh tests/api_reference.sh write   regenerate manual/manual-15-api-reference.md
 #   sh tests/api_reference.sh check   (make manual-check) fail when a public function has no
 #                                     comment, or the chapter is not what the headers make
 # A function is documented when a comment starting in column 0 comes before it in the same
@@ -10,12 +10,12 @@
 # comment starts a section; the first comment of a header describes the header.
 set -eu
 mode=${1:-check}
-out=manual/manual-14-api-reference.md
+out=manual/manual-15-api-reference.md
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 {
-    printf '# Chapter 14 - API reference\n\n'
+    printf '# Chapter 15 - API reference\n\n'
     printf '<!-- made by tests/api_reference.sh from include/gates/*.h: edit the headers, then run it -->\n\n'
     printf 'Every public function of gates, header by header, with the comment its header gives it.\n'
     printf 'The other chapters explain how the pieces work together; this one is for looking a\n'

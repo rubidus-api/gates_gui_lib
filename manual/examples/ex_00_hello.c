@@ -1,5 +1,5 @@
 /* manual example (windows): the first program - a window, a label, a button.
- * Build: see chapter 0 (links -lgates -lproven and the Windows libraries). */
+ * Build: see chapter 1 (links -lgates -lproven and the Windows libraries). */
 #include <gates/gates.h>
 
 #include <stdio.h>
