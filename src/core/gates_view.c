@@ -637,7 +637,7 @@ static gates_err_t paint_mark(gates_draw_list_t *dl, gates_i32 col_x, gates_i32 
 }
 
 /* The sort mark (0.16.0): a triangle VIEW_SORT_W wide at the header cell's right end, pointing up
- * for ascending; drawn with rects, so it needs no glyph and shows in every theme. */
+ * for ascending; drawn with rects, so it needs no glyph and shows in every theme; MARK (0.17.0). */
 static gates_err_t paint_sort_mark(gates_draw_list_t *dl, gates_rect_t hc, gates_sort_dir_t dir, gates_color_t color) {
     gates_i32 rows = (VIEW_SORT_W + 1) / 2;
     gates_i32 x = hc.x + hc.w - 1 - VIEW_CELL_PAD - VIEW_SORT_W;
@@ -687,7 +687,7 @@ gates_err_t gates_i_view_paint(const gates_tree_t *tree, gates_u32 idx, gates_dr
             TRY_DRAW(gates_draw_rect(dl, (gates_rect_t){ hc.x + hc.w - 1, hc.y, 1, hc.h },
                                      gates_theme_color(theme, GATES_COLOR_CONTROL_BORDER)));
             bool sorted = v->sort_col != 0 && v->cols[c].id == v->sort_col;
-            if (sorted) TRY_DRAW(paint_sort_mark(dl, hc, v->sort_dir, gates_theme_color(theme, GATES_COLOR_PANEL_FG)));
+            if (sorted) TRY_DRAW(paint_sort_mark(dl, hc, v->sort_dir, gates_theme_color(theme, GATES_COLOR_MARK)));
             if (v->cols[c].label_len > 0) {
                 TRY_DRAW(gates_draw_text(dl, (gates_rect_t){ hc.x + VIEW_CELL_PAD,
                                                              hc.y + (hc.h - m.line_height) / 2,
@@ -772,7 +772,7 @@ gates_err_t gates_i_view_paint(const gates_tree_t *tree, gates_u32 idx, gates_dr
                 if (cell.checked) {
                     TRY_DRAW(gates_draw_rect(dl, (gates_rect_t){ box.x + 3, box.y + 3, box.w - 6, box.h - 6 },
                                              gates_theme_color(theme, inert ? GATES_COLOR_CONTROL_DISABLED_FG
-                                                                            : GATES_COLOR_SELECTION_BG)));
+                                                                            : GATES_COLOR_ACCENT)));
                 }
                 x += GATES_CHECK_BOX + GATES_CHECK_GAP;
             } else if (kind == GATES_CELL_ICON_TEXT) {
@@ -795,7 +795,7 @@ gates_err_t gates_i_view_paint(const gates_tree_t *tree, gates_u32 idx, gates_dr
                     if (fw > 0) {
                         TRY_DRAW(gates_draw_rect(dl, (gates_rect_t){ bar.x + 1, bar.y + 1, fw, bar.h - 2 },
                                                  gates_theme_color(theme, inert ? GATES_COLOR_CONTROL_DISABLED_FG
-                                                                                : GATES_COLOR_SELECTION_BG)));
+                                                                                : GATES_COLOR_ACCENT)));
                     }
                     x += bw + VIEW_CELL_PAD;
                 }

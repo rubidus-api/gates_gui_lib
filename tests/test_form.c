@@ -232,6 +232,9 @@ static void test_form_helper(void) {
     GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
     GT_ASSERT_OK(gates_paint_tree(t, &dl, theme, be));
     GT_ASSERT(drawn_text_color(&dl, gates_node_layout_rect(t, mail_err), GATES_COLOR_ERROR));
+    /* The help line is quiet text (0.17.0, the UI guide's muted role); the label keeps the text colour. */
+    GT_ASSERT(drawn_text_color(&dl, gates_node_layout_rect(t, cell_line(t, a.form, F_MAIL, 1)), GATES_COLOR_MUTED_FG));
+    GT_ASSERT(drawn_text_color(&dl, gates_node_layout_rect(t, row_label(t, a.form, F_MAIL)), GATES_COLOR_PANEL_FG));
     gates_draw_list_deinit(&dl);
     GT_ASSERT_OK(gates_form_set_error(t, a.form, F_MAIL, GATES_STR("")));
     GT_ASSERT(gates_node_hidden(t, mail_err) && !gates_textbox_invalid(t, a.mail));

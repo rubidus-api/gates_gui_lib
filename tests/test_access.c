@@ -879,6 +879,20 @@ static void test_audit(void) {
     weak.focus_width = 1;
     gates_u32 n = gates_theme_audit(&weak, is, 64);
     GT_ASSERT(n == 3 && is[0].rule == GATES_RULE_CONTRAST && is[2].rule == GATES_RULE_FOCUS_CUE);
+    /* 0.17.0: the new roles are checked too; a theme that leaves them zero is judged by the colour it
+     * draws with (the older token gates_theme_color answers with), so it passes as before. */
+    gates_theme_t pale = *gates_theme_light();
+    pale.colors[GATES_COLOR_MUTED_FG] = (gates_color_t){ 200, 200, 200, 255 };
+    GT_ASSERT(gates_theme_audit(&pale, is, 64) == 1 && is[0].rule == GATES_RULE_CONTRAST);
+    gates_theme_t old = *gates_theme_dark();
+    for (int k = GATES_COLOR_ACCENT; k < GATES_COLOR_TOKEN_COUNT; k++) old.colors[k] = (gates_color_t){ 0, 0, 0, 0 };
+    /* Without ACCENT the state marks are drawn in SELECTION_BG, and inanis' soft selection is too faint
+     * for them (1.8:1): exactly the two mark pairs are reported (T078). */
+    GT_ASSERT(gates_theme_audit(&old, is, 64) == 2 && is[0].rule == GATES_RULE_CONTRAST &&
+              is[1].rule == GATES_RULE_CONTRAST);
+    old.colors[GATES_COLOR_SELECTION_BG] = (gates_color_t){ 0x7A, 0xA2, 0xF7, 255 }; /* a strong selection */
+    old.colors[GATES_COLOR_SELECTION_FG] = (gates_color_t){ 0x1B, 0x18, 0x22, 255 };
+    GT_ASSERT(gates_theme_audit(&old, is, 64) == 0);
 
     /* A well-made form passes. */
     app_t a;

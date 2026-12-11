@@ -2137,7 +2137,7 @@ static int accent_bars(const gates_draw_list_t *dl, gates_rect_t in, gates_i32 *
     for (gates_u32 i = 0; i < gates_draw_list_len(dl); i++) {
         const gates_draw_cmd_t *c = gates_draw_list_at(dl, i);
         if (c->kind == GATES_DRAW_RECT && c->rect.h == 3 && gates_rect_contains(in, (gates_point_t){ c->rect.x, c->rect.y }) &&
-            same_color(c->color, gates_theme_color(theme, GATES_COLOR_SELECTION_BG))) {
+            same_color(c->color, gates_theme_color(theme, GATES_COLOR_ACCENT))) {
             n++;
             *x = c->rect.x;
         }
@@ -2160,7 +2160,7 @@ static void test_toolbar_and_tabs_apart(void) {
             line = true; /* the band's line */
         }
         if (c->kind == GATES_DRAW_BORDER && c->rect.x == bold.x && c->rect.y == bold.y &&
-            same_color(c->color, gates_theme_color(theme, GATES_COLOR_SELECTION_BG))) {
+            same_color(c->color, gates_theme_color(theme, GATES_COLOR_ACCENT))) {
             accent_on_bold = true; /* a button that is on: the accent border */
         }
         if ((c->kind == GATES_DRAW_BORDER || (c->kind == GATES_DRAW_RECT && c->rect.h > 1)) &&

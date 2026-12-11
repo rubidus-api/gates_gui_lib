@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.17.0] - 2026-12-11
+
+The light and dark themes follow the workspace UI guide (its default palette "inanis").
+
+### Added
+
+- Colour tokens for the guide's roles: `GATES_COLOR_ACCENT`, `_ACCENT_FG`, `_MARK`, `_MUTED_FG`,
+  `_HONEY_BG`, `_HONEY_FG`, `_HONEY_SOFT_BG`, `_OK`, `_WARN`, in every built-in theme and in high
+  contrast (from the system colours). `gates_theme_audit` checks their contrast too.
+- The button bound to a scope's default command (Enter) is filled with the accent, a step lighter
+  when hovered; in high contrast its border is one unit wider.
+
+### Changed
+
+- `gates_theme_light()` and `gates_theme_dark()` take the guide's inanis values: violet backgrounds,
+  an orange focus ring, a light violet selection with ordinary text (was strong blue with white),
+  paprika red for errors, disabled text in the border colour.
+- A column's sort mark is drawn with `GATES_COLOR_MARK` (orange), a form's help line with
+  `GATES_COLOR_MUTED_FG`.
+- State marks are drawn with `GATES_COLOR_ACCENT` (they used the selection colour, which is now too
+  light for them): the check box and radio marks, progress and slider fills, a view's check and
+  progress cells, the chosen tab's top line and a toolbar button that is on. `gates_theme_audit`
+  checks the accent against the control and panel backgrounds.
+- `gates_theme_t` is larger (nine more tokens): rebuild programs against the new headers. A theme a
+  program fills itself and that leaves the new tokens zero draws as before: `gates_theme_color`
+  answers those from older tokens (the sort mark and help line keep the panel text colour, the
+  state marks the selection colour) and its default button is not marked.
+
 ## [0.16.1] - 2026-12-08
 
 A documentation release: the manual renumbered and built like the other projects' manuals. The

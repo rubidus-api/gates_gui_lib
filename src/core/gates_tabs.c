@@ -349,7 +349,7 @@ gates_err_t gates_i_tabstrip_paint(const gates_tree_t *tree, gates_u32 strip, ga
         if (gates_is_ok(err) && on) {
             /* ... and carries the accent along its top (0.14.0): the page shown, unlike a toolbar button. */
             err = gates_draw_rect(dl, (gates_rect_t){ box.x, box.y, box.w, 3 },
-                                  gates_theme_color(theme, GATES_COLOR_SELECTION_BG));
+                                  gates_theme_color(theme, GATES_COLOR_ACCENT));
         }
         if (gates_is_ok(err)) {
             err = gates_i_mn_draw(dl, text,

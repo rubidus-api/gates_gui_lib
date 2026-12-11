@@ -2324,6 +2324,8 @@ gates_u32 gates_text_edit_offset_at_cell(const gates_text_edit_t *ed, gates_u32 
 Semantic color tokens.
 Ordinary controls never use hard-coded RGB; they resolve tokens through the
 active theme (light, dark and high contrast; the window follows the system).
+Light and dark are the workspace UI guide's default palette
+"inanis" (0.17.0); the tokens from ACCENT on are that guide's roles.
 Platform-free.
 
 Built-in profiles. Every token is defined in each; text tokens
@@ -2344,7 +2346,8 @@ void gates_theme_high_contrast(const gates_system_colors_t *sys, gates_theme_t *
 ```
 
 Readers with defaults: a null theme or 0 width gives 2; an unknown token
-gives a loud magenta.
+gives a loud magenta; a token from ACCENT on that is all zero (a theme
+filled before 0.17.0) gives the older token named in gates_theme_color.
 
 ```c
 static inline gates_i32 gates_theme_focus_width(const gates_theme_t *theme);

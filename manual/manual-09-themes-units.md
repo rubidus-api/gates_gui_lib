@@ -52,6 +52,25 @@ ring one unit thicker than the theme's width and is also filled: the control bac
 does not show state by background (high contrast) or where the text would fall under 4.5:1, the
 selection colours.
 
+The built-in light and dark themes are the workspace UI guide's default palette
+"inanis" (0.17.0): a pale violet background and a deep one, an orange focus ring, a light violet
+selection with ordinary text, a red for errors. Besides the control tokens the theme carries the
+guide's roles:
+
+| Token | Role | gates draws with it |
+|---|---|---|
+| `GATES_COLOR_ACCENT`, `_ACCENT_FG` | emphasis and the text on it | the button bound to the scope's default command (Enter); state marks: check box and radio marks, progress and slider fills, a view's check and progress cells, the chosen tab's top line, a toolbar button that is on |
+| `GATES_COLOR_MARK` | marks | a column's sort mark |
+| `GATES_COLOR_MUTED_FG` | quiet text on the window background | a form's help line |
+| `GATES_COLOR_HONEY_BG`, `_HONEY_FG` | the current item, found text | - (for your own drawing) |
+| `GATES_COLOR_HONEY_SOFT_BG` | rows or cells to notice | - |
+| `GATES_COLOR_OK`, `GATES_COLOR_WARN` | success and warning text | - |
+
+A theme your program filled before 0.17.0 leaves these zero; `gates_theme_color` then answers
+with an older token (marks and muted text from the panel text, the accent pair from the
+selection pair, and so on) and the default button is not marked, so it draws as before. In high
+contrast the default button is not filled: its border is one unit wider.
+
 ## Fonts
 
 Text uses one of two fonts (`gates_font_t` in `gates/text.h`):

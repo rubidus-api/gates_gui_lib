@@ -279,6 +279,7 @@ typedef struct gates_widget_state_t {
     /* Progress (per-mille), textbox error state, label shown as an error. */
     gates_i32 value;
     bool invalid;
+    bool muted;              /* label drawn as quiet text (MUTED_FG): a form's help line (0.17.0) */
     gates_event_fn on_event; /* typed notifications; null = none queued */
     void *event_user;
 
@@ -1121,5 +1122,12 @@ gates_rect_t gates_i_textbox_inner(const gates_tree_t *tree, gates_u32 idx);
  * theme's width). */
 static inline gates_i32 gates_i_button_ring(const gates_theme_t *t) { return gates_theme_focus_width(t) + 1; }
 void gates_i_focus_fill(const gates_theme_t *t, gates_color_t *bg, gates_color_t *fg);
+/* 0.17.0: a button bound to its scope's DEFAULT command (Enter) stands out. Where the theme shows state by
+ * background (light, dark) it is the accent pair, a sixth of the way to its text colour when hovered (when
+ * the text stays at 4.5:1); a high-contrast theme draws its border one unit wider instead. */
+bool gates_i_is_default_button(const gates_tree_t *tree, const gates_widget_state_t *st);
+bool gates_i_theme_has_accent(const gates_theme_t *t);  /* false for a theme filled before 0.17.0 */
+bool gates_i_theme_shows_state_by_bg(const gates_theme_t *t);
+void gates_i_accent_fill(const gates_theme_t *t, bool hovered, gates_color_t *bg, gates_color_t *fg);
 
 #endif /* GATES_TREE_INTERNAL_H */

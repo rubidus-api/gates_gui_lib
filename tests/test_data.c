@@ -358,7 +358,7 @@ static void test_paint_kinds(void) {
     gates_draw_list_t dl;
     GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
     GT_ASSERT_OK(gates_paint_tree(a.t, &dl, theme, be));
-    gates_color_t sel_bg = gates_theme_color(theme, GATES_COLOR_SELECTION_BG);
+    gates_color_t sel_bg = gates_theme_color(theme, GATES_COLOR_ACCENT); /* marks: ACCENT (0.17.0) */
 
     /* Check: a box in every row, a mark only where done (rows 1, 3, 5). */
     for (gates_u64 r = 0; r < 6; r++) {
@@ -381,6 +381,7 @@ static void test_paint_kinds(void) {
         gates_i32 fw = r == 0 ? 0 : r == 1 ? (bar.w - 2) / 2 : bar.w - 2;
         const gates_draw_cmd_t *f = find_rect(&dl, GATES_DRAW_RECT, (gates_rect_t){ bar.x + 1, bar.y + 1, fw, bar.h - 2 });
         GT_ASSERT((f != nullptr) == (fw > 0));
+        if (f != nullptr) GT_ASSERT(f->color.r == sel_bg.r && f->color.g == sel_bg.g && f->color.b == sel_bg.b);
         const gates_draw_cmd_t *txt = find_text(&dl, "pct", c.y);
         GT_ASSERT(txt != nullptr && txt->rect.x == bar.x + bw + 4);
     }
@@ -1905,14 +1906,14 @@ static void test_column_menu(void) {
 
 /* -- the sort mark (0.16.0, T075) --------------------------------------------------------------- */
 
-/* The mark's rows in header cell hc: the widths of the 1-unit-high PANEL_FG rects at the cell's right
- * end, top to bottom (0 when there is none). */
+/* The mark's rows in header cell hc: the widths of the 1-unit-high MARK rects (0.17.0, the UI guide's orange
+ * for sort marks; PANEL_FG before) at the cell's right end, top to bottom (0 when there is none). */
 static int mark_rows(app_t *a, gates_rect_t hc, gates_i32 widths[8]) {
     gates_draw_list_t dl;
     GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
     layout(a->t);
     GT_ASSERT_OK(gates_paint_tree(a->t, &dl, theme, be));
-    gates_color_t fg = gates_theme_color(theme, GATES_COLOR_PANEL_FG);
+    gates_color_t fg = gates_theme_color(theme, GATES_COLOR_MARK);
     int n = 0;
     for (gates_u32 i = 0; i < gates_draw_list_len(&dl); i++) {
         const gates_draw_cmd_t *c = gates_draw_list_at(&dl, i);

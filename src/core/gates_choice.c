@@ -395,7 +395,7 @@ static gates_err_t paint_radio(const gates_tree_t *tree, gates_u32 idx, gates_dr
         }
         if (gates_is_ok(err) && o->id == st->opt_sel) {
             err = gates_draw_rect(dl, (gates_rect_t){ box.x + 3, box.y + 3, box.w - 6, box.h - 6 },
-                                  gates_theme_color(theme, GATES_COLOR_SELECTION_BG));
+                                  gates_theme_color(theme, GATES_COLOR_ACCENT));
         }
         if (gates_is_ok(err) && o->label_len > 0) {
             gates_size_t ls = text->measure(text->ctx, font, label_of(o));

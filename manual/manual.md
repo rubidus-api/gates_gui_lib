@@ -1,4 +1,4 @@
-# gates Manual (v0.16.1)
+# gates Manual (v0.17.0)
 
 The manual of `gates`, a small retained GUI library in C23 for tool-style Windows programs:
 settings panels, inspectors, log viewers, build tools. Every chapter is one file under
@@ -32,8 +32,8 @@ and the text is a bug.
 
 ## Edition
 
-- Library and manual version: 0.16.1. Chapters note the headers they need; everything here is
-  in the 0.16.1 profile ("Windows Tool UI 1": Win32, one window per top-level surface, software
+- Library and manual version: 0.17.0. Chapters note the headers they need; everything here is
+  in the 0.17.0 profile ("Windows Tool UI 1": Win32, one window per top-level surface, software
   rendering).
 - Editions: these Markdown files; a PDF and a web edition of the whole manual, per language,
   attached to every release and on the project's Pages site.

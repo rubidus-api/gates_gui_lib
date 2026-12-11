@@ -72,6 +72,7 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
         if (text.size > 0) {
             gates_color_token_t tok = st != nullptr && st->invalid ? GATES_COLOR_ERROR
                                       : disabled                   ? GATES_COLOR_CONTROL_DISABLED_FG
+                                      : st != nullptr && st->muted ? GATES_COLOR_MUTED_FG
                                                                    : GATES_COLOR_PANEL_FG;
             node_text_draw(ctx, idx, r, text, fsz, gates_theme_color(ctx->theme, tok));
         }
@@ -85,15 +86,22 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
         gates_color_t fill = gates_theme_color(ctx->theme, bg);
         gates_color_t text_fg = gates_theme_color(ctx->theme, disabled ? GATES_COLOR_CONTROL_DISABLED_FG
                                                                        : GATES_COLOR_CONTROL_FG);
-        if (has_focus && !disabled && !pressed) { /* focus is filled, not only ringed; a press still shows */
+        /* 0.17.0: the default command's button (Enter) is the accent; high contrast widens its border. */
+        bool dflt = !disabled && gates_i_theme_has_accent(ctx->theme) && gates_i_is_default_button(tree, st);
+        bool accent = dflt && !pressed && gates_i_theme_shows_state_by_bg(ctx->theme);
+        if (accent) {
+            gates_i_accent_fill(ctx->theme, hovered, &fill, &text_fg);
+        } else if (has_focus && !disabled && !pressed) { /* focus is filled, not only ringed; a press shows */
             gates_i_focus_fill(ctx->theme, &fill, &text_fg);
         }
         emit(ctx, gates_draw_rect(ctx->dl, r, fill));
         emit(ctx, gates_draw_border(ctx->dl, r,
                                     has_focus ? gates_i_button_ring(ctx->theme)
-                                              : GATES_BUTTON_BORDER,
+                                    : dflt && !accent ? GATES_BUTTON_BORDER + 1
+                                                      : GATES_BUTTON_BORDER,
                                     gates_theme_color(ctx->theme,
                                                       has_focus ? GATES_COLOR_FOCUS_RING
+                                                      : accent  ? GATES_COLOR_ACCENT
                                                                 : GATES_COLOR_CONTROL_BORDER)));
         gates_str_t text = node_text(tree, s);
         bool icon = st != nullptr && gates_tree_image(tree, st->icon) != nullptr;
@@ -124,7 +132,7 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
         if (st != nullptr && st->checked) {
             gates_rect_t mark = { box.x + 3, box.y + 3, box.w - 6, box.h - 6 };
             emit(ctx, gates_draw_rect(ctx->dl, mark,
-                                      gates_theme_color(ctx->theme, GATES_COLOR_SELECTION_BG)));
+                                      gates_theme_color(ctx->theme, GATES_COLOR_ACCENT)));
         }
         gates_str_t text = node_text(tree, s);
         if (text.size > 0) {
@@ -208,7 +216,7 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
         gates_i32 w = in.w > 0 ? (gates_i32)(((gates_i64)in.w * v) / 1000) : 0;
         if (w > 0 && in.h > 0) {
             emit(ctx, gates_draw_rect(ctx->dl, (gates_rect_t){ in.x, in.y, w, in.h },
-                                      gates_theme_color(ctx->theme, GATES_COLOR_SELECTION_BG)));
+                                      gates_theme_color(ctx->theme, GATES_COLOR_ACCENT)));
         }
         break;
     }

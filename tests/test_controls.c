@@ -4,6 +4,7 @@
 #include <gates/widget.h>
 #include <gates/event.h>
 #include <gates/overlay.h>
+#include <gates/inputs.h>
 #include "gates_test.h"
 #include <proven/heap.h>
 
@@ -238,7 +239,7 @@ static void test_separator_progress(void) {
     GT_ASSERT(br.w > 0 && br.h > 0);
     GT_ASSERT(drawn_color(&dl, GATES_DRAW_RECT,
                           (gates_rect_t){ br.x + 1, br.y + 1, (br.w - 2) / 2, br.h - 2 },
-                          GATES_COLOR_SELECTION_BG));
+                          GATES_COLOR_ACCENT));
     gates_draw_list_deinit(&dl);
     gates_tree_destroy(t);
 }
@@ -730,6 +731,183 @@ static void test_focus_fill(void) {
     gates_tree_destroy(a.t);
 }
 
+/* -- the default command's button is filled with the accent (0.17.0, the UI guide's accent) --------- */
+
+static void nothing(gates_tree_t *t, gates_command_id_t id, void *user) {
+    (void)t; (void)id; (void)user;
+}
+
+/* The thickness of the first border drawn exactly over r in colour tok, or 0. */
+static gates_i32 border_width(const gates_draw_list_t *dl, const gates_theme_t *th, gates_rect_t r,
+                              gates_color_token_t tok) {
+    gates_color_t want = gates_theme_color(th, tok);
+    for (gates_u32 i = 0; i < gates_draw_list_len(dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(dl, i);
+        if (c->kind == GATES_DRAW_BORDER && c->rect.x == r.x && c->rect.y == r.y && c->rect.w == r.w &&
+            c->rect.h == r.h && same_color(c->color, want)) {
+            return c->thickness;
+        }
+    }
+    return 0;
+}
+
+static void default_button_in(const gates_theme_t *th, bool high_contrast) {
+    const gates_theme_t *keep = theme;
+    theme = th;
+    gates_tree_t *t = new_tree((gates_allocator_t){0});
+    gates_node_t root = gates_tree_root(t), save, other, plain;
+    gates_command_desc_t d = { .id = 1, .label = GATES_STR("Save"), .role = GATES_COMMAND_DEFAULT,
+                               .enabled = true, .invoke = nothing };
+    GT_ASSERT_OK(gates_command_register(t, root, &d));
+    d = (gates_command_desc_t){ .id = 2, .label = GATES_STR("Other"), .enabled = true, .invoke = nothing };
+    GT_ASSERT_OK(gates_command_register(t, root, &d));
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR(""), nullptr, nullptr, &save));
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR(""), nullptr, nullptr, &other));
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("Plain"), nullptr, nullptr, &plain));
+    GT_ASSERT_OK(gates_button_set_command(t, save, root, 1));
+    GT_ASSERT_OK(gates_button_set_command(t, other, root, 2));
+    layout(t);
+    gates_rect_t r = gates_node_layout_rect(t, save), ro = gates_node_layout_rect(t, other);
+    gates_draw_list_t dl;
+    gates_color_t fill = {0}, fg = {0};
+
+    /* At rest: the default button is the accent pair; another command's button is not. */
+    gates_tree_set_focus(t, plain);
+    paint(t, &dl);
+    fill_and_text(&dl, r, &fill, &fg);
+    if (high_contrast) { /* system colours: no fill, a wider border says it */
+        GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_CONTROL_BG)));
+        GT_ASSERT(border_width(&dl, th, r, GATES_COLOR_CONTROL_BORDER) >
+                  border_width(&dl, th, ro, GATES_COLOR_CONTROL_BORDER));
+    } else {
+        GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_ACCENT)));
+        GT_ASSERT(same_color(fg, gates_theme_color(th, GATES_COLOR_ACCENT_FG)));
+        GT_ASSERT(border_width(&dl, th, r, GATES_COLOR_ACCENT) > 0);
+    }
+    fill_and_text(&dl, ro, &fill, &fg);
+    GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_CONTROL_BG)));
+    gates_draw_list_deinit(&dl);
+
+    /* Hovered: a step lighter or darker, the text still readable. */
+    pointer(t, GATES_POINTER_MOVE, center(t, save));
+    paint(t, &dl);
+    fill_and_text(&dl, r, &fill, &fg);
+    GT_ASSERT(contrast(fg, fill) >= 4.5);
+    if (!high_contrast) GT_ASSERT(!same_color(fill, gates_theme_color(th, GATES_COLOR_ACCENT)));
+    gates_draw_list_deinit(&dl);
+
+    /* Pressed: the press looks like any button's. */
+    pointer(t, GATES_POINTER_DOWN, center(t, save));
+    paint(t, &dl);
+    fill_and_text(&dl, r, &fill, &fg);
+    GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_CONTROL_PRESSED_BG)));
+    gates_draw_list_deinit(&dl);
+    pointer(t, GATES_POINTER_UP, (gates_point_t){ -5, -5 });
+
+    /* Focused: still the accent, with the focus ring one unit thicker. */
+    gates_tree_set_focus(t, save);
+    paint(t, &dl);
+    fill_and_text(&dl, r, &fill, &fg);
+    if (!high_contrast) GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_ACCENT)));
+    GT_ASSERT(contrast(fg, fill) >= 4.5);
+    GT_ASSERT(ring_width(&dl, th, r) == gates_theme_focus_width(th) + 1);
+    gates_draw_list_deinit(&dl);
+
+    /* Disabled: an ordinary disabled button. */
+    gates_tree_set_focus(t, plain);
+    GT_ASSERT_OK(gates_command_set_enabled(t, root, 1, false));
+    paint(t, &dl);
+    fill_and_text(&dl, r, &fill, &fg);
+    GT_ASSERT(same_color(fill, gates_theme_color(th, GATES_COLOR_CONTROL_BG)));
+    GT_ASSERT(same_color(fg, gates_theme_color(th, GATES_COLOR_CONTROL_DISABLED_FG)));
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(t);
+    theme = keep;
+}
+
+static void test_default_button(void) {
+    /* A program's theme from before 0.17.0 (no ACCENT): the default button draws as any button. */
+    gates_theme_t old = *gates_theme_light();
+    for (int k = GATES_COLOR_ACCENT; k < GATES_COLOR_TOKEN_COUNT; k++) old.colors[k] = (gates_color_t){ 0, 0, 0, 0 };
+    const gates_theme_t *keep = theme;
+    theme = &old;
+    gates_tree_t *t = new_tree((gates_allocator_t){0});
+    gates_node_t root = gates_tree_root(t), save, plain;
+    gates_command_desc_t d = { .id = 1, .label = GATES_STR("Save"), .role = GATES_COMMAND_DEFAULT,
+                               .enabled = true, .invoke = nothing };
+    GT_ASSERT_OK(gates_command_register(t, root, &d));
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR(""), nullptr, nullptr, &save));
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("Plain"), nullptr, nullptr, &plain));
+    GT_ASSERT_OK(gates_button_set_command(t, save, root, 1));
+    layout(t);
+    gates_tree_set_focus(t, plain);
+    gates_draw_list_t dl;
+    gates_color_t fill = {0}, fg = {0};
+    paint(t, &dl);
+    gates_rect_t r = gates_node_layout_rect(t, save);
+    fill_and_text(&dl, r, &fill, &fg);
+    GT_ASSERT(same_color(fill, gates_theme_color(&old, GATES_COLOR_CONTROL_BG)));
+    GT_ASSERT(same_color(fg, gates_theme_color(&old, GATES_COLOR_CONTROL_FG)));
+    GT_ASSERT(border_width(&dl, &old, r, GATES_COLOR_CONTROL_BORDER) == 1);
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(t);
+    theme = keep;
+
+    default_button_in(gates_theme_light(), false);
+    default_button_in(gates_theme_dark(), false);
+    gates_theme_t hc;
+    gates_theme_high_contrast(nullptr, &hc);
+    default_button_in(&hc, true);
+}
+
+/* T078: state marks (check mark, radio mark, bar fill) are drawn in ACCENT, readable on the
+ * control (3:1); a theme from before 0.17.0 keeps its selection colour there. */
+static bool drawn_in(const gates_draw_list_t *dl, gates_rect_t in, gates_color_t c) {
+    for (gates_u32 i = 0; i < gates_draw_list_len(dl); i++) {
+        const gates_draw_cmd_t *cmd = gates_draw_list_at(dl, i);
+        if (cmd->kind == GATES_DRAW_RECT && same_color(cmd->color, c) && cmd->rect.w > 0 &&
+            gates_rect_contains(in, (gates_point_t){ cmd->rect.x, cmd->rect.y })) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void marks_in(const gates_theme_t *th, bool old) {
+    const gates_theme_t *keep = theme;
+    theme = th;
+    gates_tree_t *t = new_tree((gates_allocator_t){0});
+    gates_node_t root = gates_tree_root(t), check, radio, bar, slider;
+    GT_ASSERT_OK(gates_checkbox_create(t, root, GATES_STR("On"), true, nullptr, nullptr, &check));
+    GT_ASSERT_OK(gates_radio_create(t, root, sizes, 3, 1, &radio));
+    GT_ASSERT_OK(gates_progress_create(t, root, 500, &bar));
+    gates_range_t rg = { .min = 0, .max = 10, .value = 5 };
+    GT_ASSERT_OK(gates_slider_create(t, root, &rg, false, &slider));
+    layout(t);
+    gates_draw_list_t dl;
+    paint(t, &dl);
+    gates_color_t mark = gates_theme_color(th, old ? GATES_COLOR_SELECTION_BG : GATES_COLOR_ACCENT);
+    GT_ASSERT(drawn_in(&dl, gates_node_layout_rect(t, check), mark));
+    GT_ASSERT(drawn_in(&dl, gates_node_layout_rect(t, radio), mark));
+    GT_ASSERT(drawn_in(&dl, gates_node_layout_rect(t, bar), mark));
+    GT_ASSERT(drawn_in(&dl, gates_node_layout_rect(t, slider), mark)); /* the thumb */
+    if (!old) GT_ASSERT(contrast(mark, gates_theme_color(th, GATES_COLOR_CONTROL_BG)) >= 3.0);
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(t);
+    theme = keep;
+}
+
+static void test_marks(void) {
+    marks_in(gates_theme_light(), false);
+    marks_in(gates_theme_dark(), false);
+    gates_theme_t hc;
+    gates_theme_high_contrast(nullptr, &hc);
+    marks_in(&hc, false);
+    gates_theme_t old = *gates_theme_light();
+    for (int k = GATES_COLOR_ACCENT; k < GATES_COLOR_TOKEN_COUNT; k++) old.colors[k] = (gates_color_t){ 0, 0, 0, 0 };
+    marks_in(&old, true);
+}
+
 int main(void) {
     be = gates_text_backend_builtin();
     theme = gates_theme_light();
@@ -739,6 +917,8 @@ int main(void) {
     test_choice();
     test_invalid_textbox();
     test_focus_fill();
+    test_default_button();
+    test_marks();
     test_allocation_failure();
     return gt_report("test_controls");
 }

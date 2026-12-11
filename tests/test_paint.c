@@ -98,12 +98,12 @@ static void test_paint_commands(void) {
     gates_rect_t br = gates_node_layout_rect(t, btn);
     GT_ASSERT(bt->rect.x > br.x && bt->rect.x + bt->rect.w < br.x + br.w);
 
-    /* Checkbox mark uses the SELECTION_BG token (checked). */
+    /* Checkbox mark uses the ACCENT token (checked; 0.17.0). */
     bool found_mark = false;
     for (gates_u32 i = 0; i < gates_draw_list_len(&dl); i++) {
         const gates_draw_cmd_t *cmd = gates_draw_list_at(&dl, i);
         if (cmd->kind == GATES_DRAW_RECT &&
-            color_eq(cmd->color, gates_theme_color(theme, GATES_COLOR_SELECTION_BG))) {
+            color_eq(cmd->color, gates_theme_color(theme, GATES_COLOR_ACCENT))) {
             found_mark = true;
         }
     }

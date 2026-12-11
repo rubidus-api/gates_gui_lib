@@ -602,7 +602,7 @@ gates_err_t gates_i_slider_paint(const gates_tree_t *tree, gates_u32 idx, gates_
     gates_rect_t t = thumb(tree, idx);
     if (gates_is_ok(err)) {
         gates_color_token_t fill = off ? GATES_COLOR_CONTROL_BG
-                                 : (tree->pressed == idx ? GATES_COLOR_CONTROL_PRESSED_BG : GATES_COLOR_SELECTION_BG);
+                                 : (tree->pressed == idx ? GATES_COLOR_CONTROL_PRESSED_BG : GATES_COLOR_ACCENT);
         err = gates_draw_rect(dl, t, gates_theme_color(theme, fill));
     }
     if (gates_is_ok(err)) err = gates_draw_border(dl, t, 1, border);

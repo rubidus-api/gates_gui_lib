@@ -293,7 +293,7 @@ gates_err_t gates_i_toolbar_paint(const gates_tree_t *tree, gates_u32 idx, gates
         }
         if (gates_is_ok(err) && (down || hot)) {
             /* A button that is on has the accent border (0.14.0), unlike a tab's box. */
-            err = gates_draw_border(dl, er, 1, gates_theme_color(theme, checked ? GATES_COLOR_SELECTION_BG
+            err = gates_draw_border(dl, er, 1, gates_theme_color(theme, checked ? GATES_COLOR_ACCENT
                                                                                 : GATES_COLOR_CONTROL_BORDER));
         }
         gates_str_t label = more ? MORE : c != nullptr ? (gates_str_t){ .ptr = c->label, .size = c->label_len }

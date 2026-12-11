@@ -171,6 +171,9 @@ static gates_err_t build_row(gates_tree_t *tree, field_kind_t kind, const gates_
         return err;
     }
     gates_i_state(tree, gates_i_slot(tree, error.index)->state_index)->invalid = true; /* error colour */
+    if (!gates_node_is_null(help)) {
+        gates_i_state(tree, gates_i_slot(tree, help.index)->state_index)->muted = true;  /* quiet text */
+    }
     *out_row = row;
     *out_editor = editor;
     *out_error = error;

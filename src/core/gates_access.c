@@ -1381,6 +1381,36 @@ static bool enough(gates_color_t a, gates_color_t b, gates_u32 ratio_x10) {
  * ring alone): the control background with a fifth of the focus ring's colour, the control's text.
  * A theme that does not show state by background (hover = the control background, as high contrast
  * does with system colours) takes the selection pair, and so does a mix under 4.5:1 for the text. */
+bool gates_i_theme_shows_state_by_bg(const gates_theme_t *t) {
+    gates_color_t base = gates_theme_color(t, GATES_COLOR_CONTROL_BG);
+    gates_color_t hover = gates_theme_color(t, GATES_COLOR_CONTROL_HOVER_BG);
+    return hover.r != base.r || hover.g != base.g || hover.b != base.b;
+}
+
+/* A theme filled before 0.17.0 has no ACCENT: its default button draws as before (no accent, no wider border). */
+bool gates_i_theme_has_accent(const gates_theme_t *t) {
+    gates_color_t c = t != nullptr ? t->colors[GATES_COLOR_ACCENT] : (gates_color_t){0};
+    return c.r != 0 || c.g != 0 || c.b != 0 || c.a != 0;
+}
+
+bool gates_i_is_default_button(const gates_tree_t *tree, const gates_widget_state_t *st) {
+    if (st == nullptr || st->cmd_id == 0) return false;
+    const gates_i_command_t *c = gates_i_command_find(tree, st->cmd_scope_index, st->cmd_scope_generation, st->cmd_id);
+    return c != nullptr && c->role == GATES_COMMAND_DEFAULT;
+}
+
+void gates_i_accent_fill(const gates_theme_t *t, bool hovered, gates_color_t *bg, gates_color_t *fg) {
+    gates_color_t a = gates_theme_color(t, GATES_COLOR_ACCENT);
+    gates_color_t f = gates_theme_color(t, GATES_COLOR_ACCENT_FG);
+    *bg = a;
+    *fg = f;
+    if (hovered) {
+        gates_color_t mix = { (gates_u8)((a.r * 5 + f.r) / 6), (gates_u8)((a.g * 5 + f.g) / 6),
+                              (gates_u8)((a.b * 5 + f.b) / 6), 255 };
+        if (enough(f, mix, 45)) *bg = mix;
+    }
+}
+
 void gates_i_focus_fill(const gates_theme_t *t, gates_color_t *bg, gates_color_t *fg) {
     gates_color_t base = gates_theme_color(t, GATES_COLOR_CONTROL_BG);
     gates_color_t ring = gates_theme_color(t, GATES_COLOR_FOCUS_RING);
@@ -1427,9 +1457,20 @@ static void theme_rules(const gates_theme_t *t, issues_t *is) {
         { GATES_COLOR_FOCUS_RING, GATES_COLOR_CONTROL_BG, 30 },
         { GATES_COLOR_CONTROL_BORDER, GATES_COLOR_CONTROL_BG, 30 },
         { GATES_COLOR_CONTROL_BORDER, GATES_COLOR_WINDOW_BG, 30 },
+        /* 0.17.0: the UI guide's roles */
+        { GATES_COLOR_ACCENT_FG, GATES_COLOR_ACCENT, 45 },
+        { GATES_COLOR_ACCENT, GATES_COLOR_CONTROL_BG, 30 }, /* check, radio and bar marks */
+        { GATES_COLOR_ACCENT, GATES_COLOR_PANEL_BG, 30 },   /* the chosen tab */
+        { GATES_COLOR_MARK, GATES_COLOR_PANEL_BG, 30 },
+        { GATES_COLOR_MUTED_FG, GATES_COLOR_WINDOW_BG, 45 },
+        { GATES_COLOR_HONEY_FG, GATES_COLOR_HONEY_BG, 45 },
+        { GATES_COLOR_CONTROL_FG, GATES_COLOR_HONEY_SOFT_BG, 45 },
+        { GATES_COLOR_OK, GATES_COLOR_WINDOW_BG, 45 },
+        { GATES_COLOR_WARN, GATES_COLOR_WINDOW_BG, 45 },
     };
     for (size_t i = 0; i < sizeof pairs / sizeof pairs[0]; i++) {
-        if (!enough(t->colors[pairs[i].fg], t->colors[pairs[i].bg], pairs[i].r)) {
+        /* gates_theme_color: a theme without the 0.17.0 tokens is judged by what it draws with. */
+        if (!enough(gates_theme_color(t, pairs[i].fg), gates_theme_color(t, pairs[i].bg), pairs[i].r)) {
             issue(is, GATES_RULE_CONTRAST, GATES_NODE_NULL, (gates_u64)i);
         }
     }
