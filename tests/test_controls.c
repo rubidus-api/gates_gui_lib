@@ -908,6 +908,115 @@ static void test_marks(void) {
     marks_in(&old, true);
 }
 
+/* T079 (owner 2026-12-12): every theme shows hover. A check box and the radio row under the pointer
+ * take the hover background and a two-unit border; in high contrast (hover keeps the colours) a
+ * button and a choice take a two-unit border in the hot-track (focus ring) colour. */
+static gates_i32 box_border(const gates_draw_list_t *dl, gates_rect_t box, gates_color_t *color) {
+    for (gates_u32 i = 0; i < gates_draw_list_len(dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(dl, i);
+        if (c->kind == GATES_DRAW_BORDER && rect_eq(c->rect, box)) {
+            *color = c->color;
+            return c->thickness;
+        }
+    }
+    return 0;
+}
+
+static gates_rect_t check_box_of(gates_rect_t r) { return (gates_rect_t){ r.x, r.y + (r.h - 12) / 2, 12, 12 }; }
+
+static void hover_in(const gates_theme_t *th, bool high_contrast) {
+    const gates_theme_t *keep = theme;
+    theme = th;
+    gates_tree_t *t = new_tree((gates_allocator_t){0});
+    gates_node_t root = gates_tree_root(t), check, radio, btn, choice, off;
+    GT_ASSERT_OK(gates_checkbox_create(t, root, GATES_STR("On"), false, nullptr, nullptr, &check));
+    GT_ASSERT_OK(gates_radio_create(t, root, sizes, 3, 1, &radio));
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("Save"), nullptr, nullptr, &btn));
+    GT_ASSERT_OK(gates_choice_create(t, root, sizes, 3, 1, &choice));
+    GT_ASSERT_OK(gates_checkbox_create(t, root, GATES_STR("Off"), false, nullptr, nullptr, &off));
+    GT_ASSERT_OK(gates_widget_set_disabled(t, off, true));
+    layout(t);
+    bool old = th->colors[GATES_COLOR_ACCENT].a == 0; /* a theme filled before 0.17.0 */
+    gates_color_t want_box = gates_theme_color(th, high_contrast ? GATES_COLOR_FOCUS_RING
+                                                   : old         ? GATES_COLOR_CONTROL_BORDER
+                                                                 : GATES_COLOR_ACCENT);
+    gates_color_t ring = gates_theme_color(th, GATES_COLOR_FOCUS_RING);
+    gates_color_t col = {0};
+    gates_draw_list_t dl;
+
+    /* At rest: one-unit boxes in the control border colour. */
+    paint(t, &dl);
+    gates_rect_t cb = check_box_of(gates_node_layout_rect(t, check));
+    GT_ASSERT(box_border(&dl, cb, &col) == 1 && same_color(col, gates_theme_color(th, GATES_COLOR_CONTROL_BORDER)));
+    gates_draw_list_deinit(&dl);
+
+    /* A check box under the pointer. */
+    pointer(t, GATES_POINTER_MOVE, center(t, check));
+    paint(t, &dl);
+    GT_ASSERT(box_border(&dl, cb, &col) == 2 && same_color(col, want_box));
+    GT_ASSERT(drawn_in(&dl, cb, gates_theme_color(th, GATES_COLOR_CONTROL_HOVER_BG)));
+    gates_draw_list_deinit(&dl);
+
+    /* The radio row under the pointer, not the others; a disabled row shows none. */
+    gates_rect_t rr = gates_node_layout_rect(t, radio);
+    gates_i32 row_h = rr.h / 3;
+    gates_rect_t box0 = check_box_of((gates_rect_t){ rr.x, rr.y, rr.w, row_h });
+    gates_rect_t box2 = check_box_of((gates_rect_t){ rr.x, rr.y + 2 * row_h, rr.w, row_h });
+    pointer(t, GATES_POINTER_MOVE, (gates_point_t){ rr.x + 4, rr.y + 2 * row_h + row_h / 2 });
+    paint(t, &dl);
+    GT_ASSERT(box_border(&dl, box2, &col) == 2 && same_color(col, want_box));
+    GT_ASSERT(box_border(&dl, box0, &col) == 1);
+    gates_draw_list_deinit(&dl);
+    pointer(t, GATES_POINTER_MOVE, (gates_point_t){ rr.x + 4, rr.y + row_h + row_h / 2 }); /* disabled row */
+    paint(t, &dl);
+    gates_rect_t box1 = check_box_of((gates_rect_t){ rr.x, rr.y + row_h, rr.w, row_h });
+    GT_ASSERT(box_border(&dl, box1, &col) == 1);
+    GT_ASSERT(box_border(&dl, box2, &col) == 1);
+    gates_draw_list_deinit(&dl);
+
+    /* A disabled check box shows no hover. */
+    pointer(t, GATES_POINTER_MOVE, center(t, off));
+    paint(t, &dl);
+    GT_ASSERT(box_border(&dl, check_box_of(gates_node_layout_rect(t, off)), &col) == 1);
+    gates_draw_list_deinit(&dl);
+
+    /* Button and choice: high contrast draws the hot-track border, other themes change the fill. */
+    gates_node_t hovered[] = { btn, choice };
+    for (int k = 0; k < 2; k++) {
+        pointer(t, GATES_POINTER_MOVE, center(t, hovered[k]));
+        paint(t, &dl);
+        gates_rect_t r = gates_node_layout_rect(t, hovered[k]);
+        gates_i32 w = box_border(&dl, r, &col);
+        if (high_contrast) {
+            GT_ASSERT(w == 2 && same_color(col, ring));
+        } else {
+            GT_ASSERT(!same_color(col, ring));
+            GT_ASSERT(drawn_at(&dl, GATES_DRAW_RECT, r));
+            GT_ASSERT(drawn_color(&dl, GATES_DRAW_RECT, r, GATES_COLOR_CONTROL_HOVER_BG));
+        }
+        gates_draw_list_deinit(&dl);
+    }
+    /* Focus keeps its own, wider ring under the pointer. */
+    gates_tree_set_focus(t, btn);
+    pointer(t, GATES_POINTER_MOVE, center(t, btn));
+    paint(t, &dl);
+    GT_ASSERT(box_border(&dl, gates_node_layout_rect(t, btn), &col) == (gates_theme_focus_width(th) + 1));
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(t);
+    theme = keep;
+}
+
+static void test_hover(void) {
+    hover_in(gates_theme_light(), false);
+    hover_in(gates_theme_dark(), false);
+    gates_theme_t hc;
+    gates_theme_high_contrast(nullptr, &hc);
+    hover_in(&hc, true);
+    gates_theme_t old = *gates_theme_light();
+    for (int k = GATES_COLOR_ACCENT; k < GATES_COLOR_TOKEN_COUNT; k++) old.colors[k] = (gates_color_t){ 0, 0, 0, 0 };
+    hover_in(&old, false);
+}
+
 int main(void) {
     be = gates_text_backend_builtin();
     theme = gates_theme_light();
@@ -919,6 +1028,7 @@ int main(void) {
     test_focus_fill();
     test_default_button();
     test_marks();
+    test_hover();
     test_allocation_failure();
     return gt_report("test_controls");
 }

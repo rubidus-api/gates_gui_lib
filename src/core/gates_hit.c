@@ -38,9 +38,13 @@ static gates_u32 hit_idx(const gates_tree_t *tree, gates_u32 idx, gates_point_t 
         return idx;
     }
     /* A scroll area's children are only where they are painted: in its viewport
-     * (0.10.0: not under its bars or in its padding). */
-    bool children = s->layout_kind != GATES_LAYOUT_SCROLL ||
-                    gates_rect_contains(gates_i_scroll_viewport(tree, idx), p);
+     * (0.10.0: not under its bars or in its padding). Same for root auto-scroll. */
+    bool children = true;
+    if (s->layout_kind == GATES_LAYOUT_SCROLL) {
+        children = gates_rect_contains(gates_i_scroll_viewport(tree, idx), p);
+    } else if (idx == tree->root && (gates_i_root_vscrollable(tree) || gates_i_root_hscrollable(tree))) {
+        children = gates_rect_contains(gates_i_root_viewport(tree), p);
+    }
     /* Later siblings paint on top; walk from the last child backwards. */
     for (gates_u32 c = children ? s->last_child : GATES_NONE; c != GATES_NONE;
          c = gates_i_slot(tree, c)->prev_sibling) {
@@ -48,6 +52,10 @@ static gates_u32 hit_idx(const gates_tree_t *tree, gates_u32 idx, gates_point_t 
         if (deep != GATES_NONE) {
             return deep;
         }
+    }
+    if (idx == tree->root && (gates_i_root_vscrollable(tree) || gates_i_root_hscrollable(tree))) {
+        gates_rect_t vp = { 0, 0, tree->viewport.w, tree->viewport.h };
+        return gates_rect_contains(vp, p) ? idx : GATES_NONE;
     }
     return gates_rect_contains(s->layout_rect, p) ? idx : GATES_NONE;
 }
@@ -105,6 +113,17 @@ static void set_hover(gates_tree_t *tree, gates_u32 idx) {
     }
     tree->hover = idx;
     gates_i_mark_dirty(tree, idx, GATES_DIRTY_PAINT);
+}
+
+/* A radio group shows hover on the row under the pointer. */
+static void radio_hover(gates_tree_t *tree, gates_u32 idx, gates_point_t p) {
+    if (idx == GATES_NONE || gates_i_slot(tree, idx)->kind != GATES_NODE_RADIO) return;
+    gates_widget_state_t *rs = gates_i_state(tree, gates_i_slot(tree, idx)->state_index);
+    gates_i32 row = gates_i_radio_row_at(tree, idx, p);
+    if (rs != nullptr && rs->opt_hover != row) {
+        rs->opt_hover = row;
+        gates_i_mark_dirty(tree, idx, GATES_DIRTY_PAINT);
+    }
 }
 
 void gates_i_activate(gates_tree_t *tree, gates_u32 idx) {
@@ -167,6 +186,13 @@ void gates_input_cancel_pointer(gates_tree_t *tree) {
         return;
     }
     if (tree->drag_kind == GATES_DRAG_SPIN) gates_i_spin_arrows_release(tree); /* no tick after it */
+    if (tree->drag_kind == GATES_DRAG_SPLIT && tree->drag_node != GATES_NONE) {
+        gates_i_mark_dirty(tree, tree->drag_node, GATES_DIRTY_PAINT);
+    }
+    if (tree->split_hover != GATES_NONE) {
+        gates_i_mark_dirty(tree, tree->split_hover, GATES_DIRTY_PAINT);
+        tree->split_hover = GATES_NONE;
+    }
     if (tree->pressed != GATES_NONE) {
         gates_i_mark_dirty(tree, tree->pressed, GATES_DIRTY_PAINT);
         tree->pressed = GATES_NONE;
@@ -262,6 +288,43 @@ static bool drag_begin(gates_tree_t *tree, gates_u32 idx, const gates_pointer_ev
         tree->drag_node = idx;
         tree->drag_start = p;
         tree->drag_start_value = s->split_vertical ? a.h : a.w;
+        gates_i_mark_dirty(tree, idx, GATES_DIRTY_PAINT);
+        return true;
+    }
+    if (idx == tree->root && gates_rect_contains(gates_i_root_vthumb(tree), p)) {
+        tree->drag_kind = GATES_DRAG_ROOT_VTHUMB;
+        tree->drag_node = idx;
+        tree->drag_start = p;
+        tree->drag_start_value = tree->root_scroll_y;
+        return true;
+    }
+    if (idx == tree->root && gates_rect_contains(gates_i_root_hthumb(tree), p)) {
+        tree->drag_kind = GATES_DRAG_ROOT_HTHUMB;
+        tree->drag_node = idx;
+        tree->drag_start = p;
+        tree->drag_start_value = tree->root_scroll_x;
+        return true;
+    }
+    if (idx == tree->root && gates_rect_contains(gates_i_root_htrack(tree), p)) {
+        gates_rect_t thumb = gates_i_root_hthumb(tree);
+        gates_i32 page = gates_i_root_viewport(tree).w;
+        if (page < 1) page = 1;
+        gates_i32 off = gates_i_root_hclamp(tree, tree->root_scroll_x + (p.x < thumb.x ? -page : page));
+        if (off != tree->root_scroll_x) {
+            tree->root_scroll_x = off;
+            gates_i_mark_dirty(tree, idx, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
+        return true;
+    }
+    if (idx == tree->root && gates_rect_contains(gates_i_root_vtrack(tree), p)) {
+        gates_rect_t thumb = gates_i_root_vthumb(tree);
+        gates_i32 page = gates_i_root_viewport(tree).h;
+        if (page < 1) page = 1;
+        gates_i32 off = gates_i_root_vclamp(tree, tree->root_scroll_y + (p.y < thumb.y ? -page : page));
+        if (off != tree->root_scroll_y) {
+            tree->root_scroll_y = off;
+            gates_i_mark_dirty(tree, idx, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
         return true;
     }
     if (s->layout_kind == GATES_LAYOUT_SCROLL &&
@@ -370,6 +433,42 @@ static void drag_update(gates_tree_t *tree, gates_point_t p) {
         return;
     }
 
+    if (tree->drag_kind == GATES_DRAG_ROOT_HTHUMB) {
+        gates_rect_t track = gates_i_root_htrack(tree);
+        gates_rect_t thumb = gates_i_root_hthumb(tree);
+        gates_i32 travel = track.w - thumb.w;
+        if (travel <= 0) {
+            return;
+        }
+        gates_i32 max_off = gates_i_root_hclamp(tree, INT32_MAX);
+        gates_i32 delta = p.x - tree->drag_start.x;
+        gates_i32 off = gates_i_root_hclamp(tree, tree->drag_start_value +
+                                                      (gates_i32)(((gates_i64)delta * max_off) / travel));
+        if (off != tree->root_scroll_x) {
+            tree->root_scroll_x = off;
+            gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
+        return;
+    }
+
+    if (tree->drag_kind == GATES_DRAG_ROOT_VTHUMB) {
+        gates_rect_t track = gates_i_root_vtrack(tree);
+        gates_rect_t thumb = gates_i_root_vthumb(tree);
+        gates_i32 travel = track.h - thumb.h;
+        if (travel <= 0) {
+            return;
+        }
+        gates_i32 max_off = gates_i_root_vclamp(tree, INT32_MAX);
+        gates_i32 delta = p.y - tree->drag_start.y;
+        gates_i32 off = gates_i_root_vclamp(tree, tree->drag_start_value +
+                                                      (gates_i32)(((gates_i64)delta * max_off) / travel));
+        if (off != tree->root_scroll_y) {
+            tree->root_scroll_y = off;
+            gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
+        return;
+    }
+
     if (tree->drag_kind == GATES_DRAG_SCROLL_HTHUMB) {
         gates_rect_t track = gates_i_hscroll_track(tree, idx);
         gates_rect_t thumb = gates_i_hscroll_thumb(tree, idx);
@@ -424,11 +523,25 @@ static void wheel_scroll(gates_tree_t *tree, gates_u32 from, gates_vec2_t wheel)
             s->scroll_offset = off;
             gates_i_mark_dirty(tree, idx, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
         }
+    } else if (idx == GATES_NONE && wheel.y != 0.0f && gates_i_root_vscrollable(tree)) {
+        gates_i32 step = (gates_i32)(wheel.y * (float)(GATES_SCROLL_WHEEL_LINES * line));
+        gates_i32 off = gates_i_root_vclamp(tree, tree->root_scroll_y - step);
+        if (off != tree->root_scroll_y) {
+            tree->root_scroll_y = off;
+            gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
     }
     idx = scroll_target(tree, from, true);
-    if (idx != GATES_NONE) { /* 0.10.0: positive x moves right */
+    if (idx != GATES_NONE && wheel.x != 0.0f) { /* 0.10.0: positive x moves right */
         gates_i32 step = (gates_i32)(wheel.x * (float)(GATES_SCROLL_WHEEL_LINES * line));
         set_scroll_x(tree, idx, gates_i_slot(tree, idx)->scroll_x + step);
+    } else if (idx == GATES_NONE && wheel.x != 0.0f && gates_i_root_hscrollable(tree)) {
+        gates_i32 step = (gates_i32)(wheel.x * (float)(GATES_SCROLL_WHEEL_LINES * line));
+        gates_i32 off = gates_i_root_hclamp(tree, tree->root_scroll_x + step);
+        if (off != tree->root_scroll_x) {
+            tree->root_scroll_x = off;
+            gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
     }
 }
 
@@ -457,6 +570,9 @@ gates_node_t gates_input_pointer(gates_tree_t *tree, const gates_pointer_event_t
             drag_update(tree, ev->pos);
             if (tree->drag_kind == GATES_DRAG_SLIDER) gates_i_slider_drag(tree, ev->pos, true);
             if (tree->drag_kind == GATES_DRAG_SPIN) gates_i_spin_arrows_release(tree);
+            if (tree->drag_kind == GATES_DRAG_SPLIT && tree->drag_node != GATES_NONE) {
+                gates_i_mark_dirty(tree, tree->drag_node, GATES_DIRTY_PAINT);
+            }
             tree->drag_kind = GATES_DRAG_NONE;
             tree->drag_node = GATES_NONE;
         }
@@ -476,9 +592,23 @@ gates_node_t gates_input_pointer(gates_tree_t *tree, const gates_pointer_event_t
     bool taken = false;
     gates_u32 base = gates_i_overlay_pointer(tree, ev, &taken);
     if (taken) {
+        if (tree->split_hover != GATES_NONE) {
+            gates_i_mark_dirty(tree, tree->split_hover, GATES_DIRTY_PAINT);
+            tree->split_hover = GATES_NONE;
+        }
         return GATES_NODE_NULL;
     }
     gates_u32 hit = hit_idx(tree, base, ev->pos);
+    gates_u32 sh = (hit != GATES_NONE &&
+                    gates_i_slot(tree, hit)->layout_kind == GATES_LAYOUT_SPLIT &&
+                    gates_rect_contains(gates_i_split_handle(tree, hit), ev->pos))
+                       ? hit
+                       : GATES_NONE;
+    if (sh != tree->split_hover && ev->action != GATES_POINTER_WHEEL) {
+        if (tree->split_hover != GATES_NONE) gates_i_mark_dirty(tree, tree->split_hover, GATES_DIRTY_PAINT);
+        tree->split_hover = sh;
+        if (sh != GATES_NONE) gates_i_mark_dirty(tree, sh, GATES_DIRTY_PAINT);
+    }
 
     /* The menu bar (0.3.0): hover over titles, a press opens or closes. */
     gates_u32 hover_title = GATES_NONE;
@@ -571,10 +701,12 @@ gates_node_t gates_input_pointer(gates_tree_t *tree, const gates_pointer_event_t
     switch (ev->action) {
     case GATES_POINTER_MOVE:
         set_hover(tree, target);
+        radio_hover(tree, target, ev->pos);
         /* Leaving/entering while a press is held repaints the pressed widget. */
         break;
     case GATES_POINTER_DOWN:
         set_hover(tree, target);
+        radio_hover(tree, target, ev->pos);
         if (ev->button == GATES_BUTTON_LEFT && target != GATES_NONE &&
             gates_i_focus_eligible(tree, target)) {
             /* Clicking a button or checkbox gives it keyboard focus;
@@ -616,6 +748,7 @@ gates_node_t gates_input_pointer(gates_tree_t *tree, const gates_pointer_event_t
             }
         }
         set_hover(tree, target);
+        radio_hover(tree, target, ev->pos);
         break;
     case GATES_POINTER_WHEEL:
     default:

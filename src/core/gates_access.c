@@ -371,11 +371,20 @@ static bool shown(const gates_tree_t *tree, gates_u32 idx) {
     return true;
 }
 
-/* Scrolled out: the rect lies outside the viewport of a scroll area above it. */
+/* Scrolled out: the rect lies outside the viewport of a scroll area or clipped split pane above it. */
 static bool clipped(const gates_tree_t *tree, gates_u32 idx, gates_rect_t r) {
-    for (gates_u32 p = gates_i_slot(tree, idx)->parent; p != GATES_NONE; p = gates_i_slot(tree, p)->parent) {
+    for (gates_u32 c = idx, p = gates_i_slot(tree, idx)->parent; p != GATES_NONE;
+         c = p, p = gates_i_slot(tree, p)->parent) {
         const gates_node_slot_t *s = gates_i_slot(tree, p);
         if (s->layout_kind == GATES_LAYOUT_SCROLL && gates_rect_is_empty(gates_rect_intersect(r, s->layout_rect))) {
+            return true;
+        }
+        if (s->layout_kind == GATES_LAYOUT_SPLIT &&
+            gates_rect_is_empty(gates_rect_intersect(r, gates_i_slot(tree, c)->layout_rect))) {
+            return true;
+        }
+        if (p == tree->root && (gates_i_root_vscrollable(tree) || gates_i_root_hscrollable(tree)) &&
+            gates_rect_is_empty(gates_rect_intersect(r, gates_i_root_viewport(tree)))) {
             return true;
         }
     }
@@ -1174,7 +1183,8 @@ gates_err_t gates_access_info(gates_tree_t *tree, gates_node_t node, gates_u64 i
         break;
     }
     default:
-        if (s->layout_kind == GATES_LAYOUT_SCROLL && (gates_i_scrollable(tree, idx) || gates_i_hscrollable(tree, idx))) {
+        if ((s->layout_kind == GATES_LAYOUT_SCROLL && (gates_i_scrollable(tree, idx) || gates_i_hscrollable(tree, idx))) ||
+            (idx == tree->root && (gates_i_root_vscrollable(tree) || gates_i_root_hscrollable(tree)))) {
             actions |= GATES_ACCESS_SCROLL;
         }
         break;
@@ -1393,6 +1403,13 @@ bool gates_i_theme_has_accent(const gates_theme_t *t) {
     return c.r != 0 || c.g != 0 || c.b != 0 || c.a != 0;
 }
 
+/* The border of a hovered check box or radio box: the focus ring's colour in high contrast, the accent
+ * where the theme has one, else the control border (a theme filled before 0.17.0). */
+gates_color_token_t gates_i_box_hover_border(const gates_theme_t *t) {
+    if (!gates_i_theme_shows_state_by_bg(t)) return GATES_COLOR_FOCUS_RING;
+    return gates_i_theme_has_accent(t) ? GATES_COLOR_ACCENT : GATES_COLOR_CONTROL_BORDER;
+}
+
 bool gates_i_is_default_button(const gates_tree_t *tree, const gates_widget_state_t *st) {
     if (st == nullptr || st->cmd_id == 0) return false;
     const gates_i_command_t *c = gates_i_command_find(tree, st->cmd_scope_index, st->cmd_scope_generation, st->cmd_id);
@@ -1581,6 +1598,16 @@ bool gates_access_scroll_info(gates_tree_t *tree, gates_node_t node, gates_u32 *
         gates_i32 max = 0;
         if (gates_i_slot(tree, node.index)->kind == GATES_NODE_VIEW) {
             ok = gates_i_view_scroll_info(tree, node.index, &p, &g);
+        } else if (node.index == tree->root && gates_i_slot(tree, node.index)->layout_kind != GATES_LAYOUT_SCROLL) {
+            max = gates_i_root_vclamp(tree, INT32_MAX);
+            gates_i32 vp_h = gates_i_root_viewport(tree).h;
+            gates_i32 content = gates_i_slot(tree, tree->root)->layout_rect.h;
+            if (gates_i_root_vscrollable(tree) && max > 0 && content > 0) {
+                gates_i32 off = tree->root_scroll_y;
+                p = (gates_u32)(((gates_u64)(off > 0 ? off : 0) * GATES_ACCESS_SCROLL_MAX) / (gates_u64)max);
+                g = (gates_u32)(((gates_u64)vp_h * GATES_ACCESS_SCROLL_MAX) / (gates_u64)content);
+                ok = true;
+            }
         } else if (area_scroll(tree, node, &max)) {
             gates_i32 off = gates_layout_scroll_offset(tree, node);
             gates_i32 content = gates_layout_scroll_content(tree, node).h;
@@ -1603,6 +1630,16 @@ gates_err_t gates_access_scroll_to(gates_tree_t *tree, gates_node_t node, gates_
         gates_err_t err = usable(tree, node, &st);
         return gates_is_ok(err) ? gates_i_view_scroll_set(tree, node.index, pos) : err;
     }
+    if (node.index == tree->root && gates_i_slot(tree, node.index)->layout_kind != GATES_LAYOUT_SCROLL) {
+        gates_i32 max = gates_i_root_vclamp(tree, INT32_MAX);
+        if (!gates_i_root_vscrollable(tree) || max <= 0) return PROVEN_ERR_INVALID_ARG;
+        gates_i32 off = gates_i_root_vclamp(tree, (gates_i32)(((gates_u64)max * pos) / GATES_ACCESS_SCROLL_MAX));
+        if (off != tree->root_scroll_y) {
+            tree->root_scroll_y = off;
+            gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
+        return GATES_OK;
+    }
     gates_i32 max = 0;
     if (!area_scroll(tree, node, &max)) return PROVEN_ERR_INVALID_ARG;
     return gates_layout_set_scroll_offset(tree, node, (gates_i32)(((gates_u64)max * pos) / GATES_ACCESS_SCROLL_MAX));
@@ -1614,6 +1651,20 @@ gates_err_t gates_access_scroll_by(gates_tree_t *tree, gates_node_t node, gates_
     if (gates_i_slot(tree, node.index)->kind == GATES_NODE_VIEW) {
         gates_err_t err = usable(tree, node, &st);
         return gates_is_ok(err) ? gates_i_view_scroll_step(tree, node.index, amount, page) : err;
+    }
+    if (node.index == tree->root && gates_i_slot(tree, node.index)->layout_kind != GATES_LAYOUT_SCROLL) {
+        gates_i32 max = gates_i_root_vclamp(tree, INT32_MAX);
+        if (!gates_i_root_vscrollable(tree) || max <= 0) return PROVEN_ERR_INVALID_ARG;
+        gates_i32 line = tree->line_height > 0 ? tree->line_height : 16;
+        gates_i32 step = page ? gates_i_root_viewport(tree).h : line;
+        gates_i64 off = (gates_i64)tree->root_scroll_y + (gates_i64)amount * step;
+        if (off < 0) off = 0;
+        if (off > max) off = max;
+        if ((gates_i32)off != tree->root_scroll_y) {
+            tree->root_scroll_y = (gates_i32)off;
+            gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
+        return GATES_OK;
     }
     gates_i32 max = 0;
     if (!area_scroll(tree, node, &max)) return PROVEN_ERR_INVALID_ARG;
@@ -1783,6 +1834,16 @@ static bool area_hscroll(gates_tree_t *tree, gates_node_t node, gates_i32 *max) 
 bool gates_access_hscroll_info(gates_tree_t *tree, gates_node_t node, gates_u32 *pos, gates_u32 *page) {
     if (tree == nullptr || pos == nullptr || page == nullptr || !gates_i_valid(tree, node)) return false;
     if (gates_i_slot(tree, node.index)->kind == GATES_NODE_VIEW) return gates_i_view_hscroll_info(tree, node.index, pos, page);
+    if (node.index == tree->root && gates_i_slot(tree, node.index)->layout_kind != GATES_LAYOUT_SCROLL) {
+        gates_i32 max = gates_i_root_hclamp(tree, INT32_MAX);
+        gates_i32 vp_w = gates_i_root_viewport(tree).w;
+        gates_i32 content = gates_i_slot(tree, tree->root)->layout_rect.w;
+        if (!gates_i_root_hscrollable(tree) || max <= 0 || content <= 0) return false;
+        gates_i32 off = tree->root_scroll_x > 0 ? tree->root_scroll_x : 0;
+        *pos = (gates_u32)(((gates_u64)off * GATES_ACCESS_SCROLL_MAX) / (gates_u64)max);
+        *page = (gates_u32)(((gates_u64)vp_w * GATES_ACCESS_SCROLL_MAX) / (gates_u64)content);
+        return true;
+    }
     gates_i32 max = 0;
     if (!area_hscroll(tree, node, &max)) return false;
     gates_i32 off = gates_layout_scroll_x(tree, node);
@@ -1799,6 +1860,17 @@ gates_err_t gates_access_hscroll_to(gates_tree_t *tree, gates_node_t node, gates
     if (gates_i_slot(tree, node.index)->kind == GATES_NODE_VIEW) {
         gates_err_t err = usable(tree, node, &st);
         return gates_is_ok(err) ? gates_i_view_hscroll_set(tree, node.index, pos) : err;
+    }
+    if (node.index == tree->root && gates_i_slot(tree, node.index)->layout_kind != GATES_LAYOUT_SCROLL) {
+        gates_i32 max = gates_i_root_hclamp(tree, INT32_MAX);
+        if (!gates_i_root_hscrollable(tree) || max <= 0) return PROVEN_ERR_INVALID_ARG;
+        if (pos > GATES_ACCESS_SCROLL_MAX) pos = GATES_ACCESS_SCROLL_MAX;
+        gates_i32 off = gates_i_root_hclamp(tree, (gates_i32)(((gates_u64)max * pos) / GATES_ACCESS_SCROLL_MAX));
+        if (off != tree->root_scroll_x) {
+            tree->root_scroll_x = off;
+            gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        }
+        return GATES_OK;
     }
     gates_i32 max = 0;
     if (!area_hscroll(tree, node, &max)) return PROVEN_ERR_INVALID_ARG;

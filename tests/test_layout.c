@@ -1,6 +1,8 @@
 /* intrinsic layout - measure/arrange. */
 #include <gates/layout.h>
 #include <gates/widget.h>
+#include <gates/view.h>
+#include <gates/access.h>
 #include "gates_test.h"
 
 static const gates_text_backend_t *be;
@@ -207,6 +209,79 @@ static void test_nested_and_dirty(void) {
     gates_tree_destroy(t);
 }
 
+static gates_u64 vm_count(void *u) { return *(gates_u64 *)u; }
+static gates_item_id_t vm_id(void *u, gates_u64 row) { (void)u; return row + 1; }
+static bool vm_idx(void *u, gates_item_id_t id, gates_u64 *row) {
+    gates_u64 n = *(gates_u64 *)u;
+    if (id == 0 || id > n) return false;
+    *row = id - 1;
+    return true;
+}
+static gates_err_t vm_cell(void *u, gates_item_id_t id, gates_column_id_t col, gates_cell_t *out) {
+    (void)u; (void)id; (void)col;
+    out->text = GATES_STR("cell");
+    return GATES_OK;
+}
+
+static void test_grow_shrinks_flexible_children(void) {
+    gates_tree_t *t = make_tree();
+    gates_node_t root = gates_tree_root(t);
+    GT_ASSERT_OK(gates_layout_set(t, root, GATES_LAYOUT_KIND_COLUMN));
+
+    gates_node_t btn = GATES_NODE_NULL, view = GATES_NODE_NULL, lbl = GATES_NODE_NULL;
+    GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("Top"), nullptr, nullptr, &btn));
+    static const gates_column_desc_t cols[] = {
+        { .id = 1, .label = GATES_STR_INIT("Col1"), .width = 120 },
+        { .id = 2, .label = GATES_STR_INIT("Col2"), .width = 120 },
+    };
+    GT_ASSERT_OK(gates_view_create(t, root, &(gates_view_desc_t){ .columns = cols, .column_count = 2, .header = true },
+                                   &view));
+    gates_u64 nrows = 20;
+    gates_rows_model_t m = { .user = &nrows, .count = vm_count, .id_at = vm_id, .index_of = vm_idx, .cell = vm_cell };
+    GT_ASSERT_OK(gates_view_set_model(t, view, &m));
+    GT_ASSERT_OK(gates_layout_set_child_grow(t, view, 1));
+    GT_ASSERT_OK(gates_label_create(t, root, GATES_STR("Footer"), &lbl));
+
+    /* Below view's preferred height (8+1 rows > 200px) but above min height:
+     * view shrinks, footer stays inside root, and view activates vertical scroll. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 300, 140 }, be));
+    gates_rect_t rb = gates_node_layout_rect(t, btn);
+    gates_rect_t rv = gates_node_layout_rect(t, view);
+    gates_rect_t rl = gates_node_layout_rect(t, lbl);
+    GT_ASSERT(rb.h == gates_node_preferred_size(t, btn).h);
+    GT_ASSERT(rl.h == gates_node_preferred_size(t, lbl).h);
+    GT_ASSERT(rv.h == 140 - rb.h - rl.h);
+    GT_ASSERT(rl.y + rl.h == 140);
+    GT_ASSERT(gates_layout_validate(t, root));
+    gates_u32 pos = 0, page = 0;
+    GT_ASSERT(gates_access_scroll_info(t, view, &pos, &page));
+    GT_ASSERT(page < GATES_ACCESS_SCROLL_MAX);
+
+    /* ROW: grow>0 label & textbox shrink proportionally while grow==0 button keeps pref.w. */
+    gates_tree_t *t2 = make_tree();
+    gates_node_t r2 = gates_tree_root(t2);
+    GT_ASSERT_OK(gates_layout_set(t2, r2, GATES_LAYOUT_KIND_ROW));
+    gates_node_t b2 = GATES_NODE_NULL, l2 = GATES_NODE_NULL, tb2 = GATES_NODE_NULL;
+    GT_ASSERT_OK(gates_button_create(t2, r2, GATES_STR("Run"), nullptr, nullptr, &b2));
+    GT_ASSERT_OK(gates_label_create(t2, r2, GATES_STR("VeryLongLabelTextHere"), &l2));
+    GT_ASSERT_OK(gates_layout_set_child_grow(t2, l2, 1));
+    GT_ASSERT_OK(gates_textbox_create(t2, r2, GATES_STR(""), 20, &tb2));
+    GT_ASSERT_OK(gates_layout_set_child_grow(t2, tb2, 1));
+    gates_i32 w2 = 160;
+    GT_ASSERT_OK(gates_layout_run(t2, (gates_size_t){ w2, 60 }, be));
+    gates_rect_t rb2 = gates_node_layout_rect(t2, b2);
+    gates_rect_t rl2 = gates_node_layout_rect(t2, l2);
+    gates_rect_t rtb2 = gates_node_layout_rect(t2, tb2);
+    GT_ASSERT(rb2.w == gates_node_preferred_size(t2, b2).w);
+    GT_ASSERT(rl2.w < gates_node_preferred_size(t2, l2).w);
+    GT_ASSERT(rtb2.w < gates_node_preferred_size(t2, tb2).w);
+    GT_ASSERT(rb2.w + rl2.w + rtb2.w == w2);
+    GT_ASSERT(gates_layout_validate(t2, r2));
+
+    gates_tree_destroy(t2);
+    gates_tree_destroy(t);
+}
+
 int main(void) {
     be = gates_text_backend_builtin();
     M = be->metrics(be->ctx, 0);
@@ -216,5 +291,6 @@ int main(void) {
     test_column_and_align();
     test_stack_and_absolute();
     test_nested_and_dirty();
+    test_grow_shrinks_flexible_children();
     return gt_report("test_layout");
 }

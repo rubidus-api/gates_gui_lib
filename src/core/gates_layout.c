@@ -471,9 +471,42 @@ static bool form_row_parts(const gates_tree_t *tree, gates_u32 row, gates_size_t
     return true;
 }
 
+static gates_size_t widget_min(const gates_tree_t *tree, const gates_node_slot_t *s,
+                               const gates_text_backend_t *text, gates_size_t intrinsic) {
+    switch (s->kind) {
+    case GATES_NODE_VIEW:
+        return gates_i_view_min(tree, s, text);
+    case GATES_NODE_EDITOR:
+        return gates_i_editor_min(tree, s, text);
+    case GATES_NODE_TOOLBAR:
+    case GATES_NODE_TABSTRIP: {
+        gates_text_metrics_t m = text->metrics(text->ctx, gates_i_slot_font(tree, s));
+        gates_i32 mw = 4 * m.advance + 18;
+        return (gates_size_t){ mw < intrinsic.w ? mw : intrinsic.w, intrinsic.h };
+    }
+    case GATES_NODE_LABEL:
+        if (s->grow > 0) {
+            gates_text_metrics_t m = text->metrics(text->ctx, gates_i_slot_font(tree, s));
+            gates_i32 mw = 4 * m.advance;
+            return (gates_size_t){ mw < intrinsic.w ? mw : intrinsic.w, intrinsic.h };
+        }
+        return intrinsic;
+    case GATES_NODE_TEXTBOX:
+        if (s->grow > 0) {
+            gates_text_metrics_t m = text->metrics(text->ctx, gates_i_slot_font(tree, s));
+            gates_i32 mw = 4 * m.advance + 2 * (GATES_TEXTBOX_PAD_X + GATES_TEXTBOX_BORDER);
+            return (gates_size_t){ mw < intrinsic.w ? mw : intrinsic.w, intrinsic.h };
+        }
+        return intrinsic;
+    default:
+        return intrinsic;
+    }
+}
+
 static void measure_node(gates_tree_t *tree, gates_u32 idx, const gates_text_backend_t *text) {
     gates_node_slot_t *s = gates_i_slot(tree, idx);
     if (s->hidden) {
+        s->min = (gates_size_t){ 0, 0 };
         s->pref = (gates_size_t){ 0, 0 };
         s->content_size = (gates_size_t){ 0, 0 };
         return; /* takes no space; its subtree is not measured */
@@ -488,8 +521,13 @@ static void measure_node(gates_tree_t *tree, gates_u32 idx, const gates_text_bac
                               s->kind != GATES_NODE_DIALOG)
                                  ? widget_intrinsic(tree, s, text)
                                  : (gates_size_t){ 0, 0 };
+    gates_size_t imin = (s->kind != GATES_NODE_CUSTOM && s->kind != GATES_NODE_PANEL &&
+                         s->kind != GATES_NODE_DIALOG)
+                            ? widget_min(tree, s, text, intrinsic)
+                            : (gates_size_t){ 0, 0 };
 
     gates_size_t content = { 0, 0 };
+    gates_size_t content_min = { 0, 0 };
     s->content_size = (gates_size_t){ 0, 0 }; /* SCROLL fills this in below */
     gates_u32 n = shown_count(tree, s);
     if (n > 0) {
@@ -498,38 +536,81 @@ static void measure_node(gates_tree_t *tree, gates_u32 idx, const gates_text_bac
         case GATES_LAYOUT_COLUMN: {
             bool row = s->layout_kind == GATES_LAYOUT_ROW;
             gates_i32 main = 0, cross = 0;
+            gates_i64 main_min = 0;
+            gates_i32 cross_min = 0;
             for (gates_u32 c = s->first_child; c != GATES_NONE;
                  c = gates_i_slot(tree, c)->next_sibling) {
-                gates_size_t cp = gates_i_slot(tree, c)->pref;
+                const gates_node_slot_t *cs = gates_i_slot(tree, c);
+                if (cs->hidden) continue;
+                gates_size_t cp = cs->pref;
+                gates_size_t cm = cs->min;
                 main += row ? cp.w : cp.h;
                 gates_i32 cc = row ? cp.h : cp.w;
                 if (cc > cross) cross = cc;
+                gates_i32 cmain_min = cs->grow > 0 ? (row ? cm.w : cm.h) : (row ? cp.w : cp.h);
+                main_min += cmain_min;
+                gates_i32 ccross_min = row ? cm.h : cm.w;
+                if (ccross_min > cross_min) cross_min = ccross_min;
             }
-            main += s->gap * (gates_i32)(n - 1);
+            gates_i64 gap_total = (gates_i64)s->gap * (gates_i64)(n - 1);
+            main += (gates_i32)gap_total;
+            main_min += gap_total;
+            if (main_min > GATES_COORD_MAX) main_min = GATES_COORD_MAX;
             content = row ? (gates_size_t){ main, cross } : (gates_size_t){ cross, main };
+            content_min = row ? (gates_size_t){ (gates_i32)main_min, cross_min }
+                              : (gates_size_t){ cross_min, (gates_i32)main_min };
             break;
         }
         case GATES_LAYOUT_STACK: {
+            gates_u32 i = 0;
             for (gates_u32 c = s->first_child; c != GATES_NONE;
-                 c = gates_i_slot(tree, c)->next_sibling) {
-                gates_size_t cp = gates_i_slot(tree, c)->pref;
+                 c = gates_i_slot(tree, c)->next_sibling, i++) {
+                const gates_node_slot_t *cs = gates_i_slot(tree, c);
+                gates_size_t cp = cs->pref;
                 if (cp.w > content.w) content.w = cp.w;
                 if (cp.h > content.h) content.h = cp.h;
+                if (i == s->active_child && !cs->hidden) {
+                    content_min = cs->min;
+                }
             }
             break;
         }
         case GATES_LAYOUT_SPLIT: {
             gates_i32 main = 0, cross = 0;
+            gates_i64 min_a = 0, min_b = 0;
+            gates_i32 cross_min = 0;
+            gates_u32 k = 0;
             for (gates_u32 c = s->first_child; c != GATES_NONE;
-                 c = gates_i_slot(tree, c)->next_sibling) {
-                gates_size_t cp = gates_i_slot(tree, c)->pref;
+                 c = gates_i_slot(tree, c)->next_sibling, k++) {
+                const gates_node_slot_t *cs = gates_i_slot(tree, c);
+                gates_size_t cp = cs->pref;
                 main += s->split_vertical ? cp.h : cp.w;
                 gates_i32 cc = s->split_vertical ? cp.w : cp.h;
                 if (cc > cross) cross = cc;
+                if (k < 2u && !cs->hidden) {
+                    gates_i32 cm = s->split_vertical ? cs->min.h : cs->min.w;
+                    gates_i32 ccross = s->split_vertical ? cs->min.w : cs->min.h;
+                    if (k == 0u) min_a = cm;
+                    else min_b = cm;
+                    if (ccross > cross_min) cross_min = ccross;
+                }
             }
             main += GATES_SPLIT_HANDLE_PX;
+            gates_i64 main_min = min_a + min_b;
+            bool any_min = (min_a > 0 || min_b > 0);
+            if (any_min && s->split_ratio >= 200 && s->split_ratio <= 800) {
+                gates_i64 r = s->split_ratio;
+                gates_i64 need_a = (min_a * 1000 + r - 1) / r;
+                gates_i64 need_b = (min_b * 1000 + (1000 - r) - 1) / (1000 - r);
+                gates_i64 ratio_min = need_a > need_b ? need_a : need_b;
+                if (ratio_min > main_min) main_min = ratio_min;
+            }
+            if (any_min) main_min += GATES_SPLIT_HANDLE_PX;
+            if (main_min > GATES_COORD_MAX) main_min = GATES_COORD_MAX;
             content = s->split_vertical ? (gates_size_t){ cross, main }
                                         : (gates_size_t){ main, cross };
+            content_min = s->split_vertical ? (gates_size_t){ cross_min, (gates_i32)main_min }
+                                            : (gates_size_t){ (gates_i32)main_min, cross_min };
             break;
         }
         case GATES_LAYOUT_SCROLL: {
@@ -549,13 +630,18 @@ static void measure_node(gates_tree_t *tree, gates_u32 idx, const gates_text_bac
         }
         case GATES_LAYOUT_FORM: {
             /* One label column for all shown rows. */
-            gates_i32 label_w = 0, editor_w = 0, total_h = 0, stacked_h = 0;
+            gates_i32 label_w = 0, editor_w = 0, editor_min_w = 0, total_h = 0, stacked_h = 0;
             for (gates_u32 c = s->first_child; c != GATES_NONE;
                  c = gates_i_slot(tree, c)->next_sibling) {
                 gates_size_t lp, ep, fp;
                 if (!form_row_parts(tree, c, &lp, &ep, &fp)) continue;
                 if (lp.w > label_w) label_w = lp.w;
                 if (ep.w > editor_w) editor_w = ep.w;
+                gates_u32 l = gates_i_slot(tree, c)->first_child;
+                gates_u32 e = l != GATES_NONE ? gates_i_slot(tree, l)->next_sibling : GATES_NONE;
+                if (e != GATES_NONE && gates_i_slot(tree, e)->min.w > editor_min_w) {
+                    editor_min_w = gates_i_slot(tree, e)->min.w;
+                }
                 total_h += lp.h > ep.h ? lp.h : ep.h;
                 stacked_h += lp.h + GATES_FORM_STACK_GAP + ep.h;
             }
@@ -565,16 +651,27 @@ static void measure_node(gates_tree_t *tree, gates_u32 idx, const gates_text_bac
             if (s->wrap_w > 0 && form_stacked(tree, s, s->wrap_w - 2 * s->padding)) total_h = stacked_h;
             content = (gates_size_t){ label_w + GATES_FORM_COLUMN_GAP + editor_w,
                                       total_h + s->gap * (gates_i32)(n - 1) };
+            gates_i32 fmin_w = label_w > editor_min_w ? label_w : editor_min_w;
+            if (fmin_w > content.w) fmin_w = content.w;
+            content_min = (gates_size_t){ fmin_w, content.h };
             break;
         }
         case GATES_LAYOUT_GRID:
             content = grid_measure(tree, s);
+            content_min = content;
             break;
         case GATES_LAYOUT_WRAP: {
             /* At the width of the last arrange (one line before the first). */
             gates_i32 w = s->wrap_w > 0 ? s->wrap_w - 2 * s->padding : INT32_MAX / 2;
             content = wrap_lines(tree, s, w, false, (gates_point_t){ 0, 0 });
             if (s->wrap_w > 0 && content.w > w) content.w = w > 0 ? w : 0;
+            gates_i32 wmin = 0;
+            for (gates_u32 c = s->first_child; c != GATES_NONE;
+                 c = gates_i_slot(tree, c)->next_sibling) {
+                const gates_node_slot_t *cs = gates_i_slot(tree, c);
+                if (!cs->hidden && cs->min.w > wmin) wmin = cs->min.w;
+            }
+            content_min = (gates_size_t){ wmin, content.h };
             break;
         }
         case GATES_LAYOUT_ABSOLUTE:
@@ -588,7 +685,16 @@ static void measure_node(gates_tree_t *tree, gates_u32 idx, const gates_text_bac
         (intrinsic.w > content.w ? intrinsic.w : content.w) + 2 * s->padding,
         (intrinsic.h > content.h ? intrinsic.h : content.h) + 2 * s->padding,
     };
+    gates_i64 min_w = (gates_i64)(imin.w > content_min.w ? imin.w : content_min.w) + (gates_i64)2 * s->padding;
+    gates_i64 min_h = (gates_i64)(imin.h > content_min.h ? imin.h : content_min.h) + (gates_i64)2 * s->padding;
+    if (min_w > pref.w) min_w = pref.w;
+    if (min_h > pref.h) min_h = pref.h;
+    if (min_w > GATES_COORD_MAX) min_w = GATES_COORD_MAX;
+    if (min_h > GATES_COORD_MAX) min_h = GATES_COORD_MAX;
+    if (min_w < 0) min_w = 0;
+    if (min_h < 0) min_h = 0;
     s->pref = pref;
+    s->min = (gates_size_t){ (gates_i32)min_w, (gates_i32)min_h };
 }
 
 /* -- arrange (top-down) ------------------------------------------------------- */
@@ -613,7 +719,7 @@ static void place_cross(gates_node_slot_t *c, gates_i32 content_pos, gates_i32 c
 static void arrange_rowcol(gates_tree_t *tree, gates_node_slot_t *s, gates_rect_t content,
                            bool row) {
     gates_i32 avail = row ? content.w : content.h;
-    gates_i32 fixed = 0;
+    gates_i64 fixed = 0;
     gates_i32 total_grow = 0;
     gates_u32 n = shown_count(tree, s);
     for (gates_u32 c = s->first_child; c != GATES_NONE; c = gates_i_slot(tree, c)->next_sibling) {
@@ -622,10 +728,67 @@ static void arrange_rowcol(gates_tree_t *tree, gates_node_slot_t *s, gates_rect_
         fixed += row ? cs->pref.w : cs->pref.h;
         total_grow += cs->grow;
     }
-    fixed += s->gap * (gates_i32)(n > 0 ? n - 1 : 0);
-    gates_i32 extra = avail - fixed;
-    if (extra < 0) {
-        extra = 0; /* overflow: children keep preferred sizes (v1, no shrink) */
+    fixed += (gates_i64)s->gap * (gates_i64)(n > 0 ? n - 1 : 0);
+    gates_i64 extra = (gates_i64)avail - fixed;
+
+    if (extra < 0 && total_grow > 0) {
+        for (gates_u32 c = s->first_child; c != GATES_NONE; c = gates_i_slot(tree, c)->next_sibling) {
+            gates_node_slot_t *cs = gates_i_slot(tree, c);
+            if (cs->hidden) continue;
+            gates_i32 pref = row ? cs->pref.w : cs->pref.h;
+            if (row) cs->layout_rect.w = pref;
+            else cs->layout_rect.h = pref;
+        }
+        gates_i64 remain = -extra;
+        for (int pass = 0; pass < 8 && remain > 0; pass++) {
+            gates_i32 active_grow = 0;
+            for (gates_u32 c = s->first_child; c != GATES_NONE; c = gates_i_slot(tree, c)->next_sibling) {
+                const gates_node_slot_t *cs = gates_i_slot(tree, c);
+                if (cs->hidden || cs->grow == 0) continue;
+                gates_i32 cur = row ? cs->layout_rect.w : cs->layout_rect.h;
+                gates_i32 cmin = row ? cs->min.w : cs->min.h;
+                if (cur > cmin) active_grow += cs->grow;
+            }
+            if (active_grow == 0) break;
+            gates_i64 given = 0;
+            gates_i32 grow_seen = 0;
+            gates_i64 shrunk = 0;
+            for (gates_u32 c = s->first_child; c != GATES_NONE; c = gates_i_slot(tree, c)->next_sibling) {
+                gates_node_slot_t *cs = gates_i_slot(tree, c);
+                if (cs->hidden || cs->grow == 0) continue;
+                gates_i32 cur = row ? cs->layout_rect.w : cs->layout_rect.h;
+                gates_i32 cmin = row ? cs->min.w : cs->min.h;
+                if (cur <= cmin) continue;
+                grow_seen += cs->grow;
+                gates_i64 upto = (remain * grow_seen) / active_grow;
+                gates_i64 cut = upto - given;
+                given = upto;
+                gates_i32 room = cur - cmin;
+                if (cut > room) cut = room;
+                if (cut > 0) {
+                    if (row) cs->layout_rect.w -= (gates_i32)cut;
+                    else cs->layout_rect.h -= (gates_i32)cut;
+                    shrunk += cut;
+                }
+            }
+            if (shrunk == 0) break;
+            remain -= shrunk;
+        }
+        if (remain > 0) {
+            for (gates_u32 c = s->first_child; c != GATES_NONE && remain > 0;
+                 c = gates_i_slot(tree, c)->next_sibling) {
+                gates_node_slot_t *cs = gates_i_slot(tree, c);
+                if (cs->hidden || cs->grow == 0) continue;
+                gates_i32 cur = row ? cs->layout_rect.w : cs->layout_rect.h;
+                gates_i32 cmin = row ? cs->min.w : cs->min.h;
+                if (cur <= cmin) continue;
+                gates_i32 room = cur - cmin;
+                gates_i32 cut = remain < room ? (gates_i32)remain : room;
+                if (row) cs->layout_rect.w -= cut;
+                else cs->layout_rect.h -= cut;
+                remain -= cut;
+            }
+        }
     }
 
     gates_i32 cursor = row ? content.x : content.y;
@@ -637,13 +800,18 @@ static void arrange_rowcol(gates_tree_t *tree, gates_node_slot_t *s, gates_rect_
             cs->layout_rect = (gates_rect_t){ content.x, content.y, 0, 0 };
             continue;
         }
-        gates_i32 main = row ? cs->pref.w : cs->pref.h;
-        if (cs->grow > 0 && total_grow > 0) {
-            grow_seen += cs->grow;
-            /* Exact distribution: cumulative shares, last grower absorbs. */
-            gates_i32 upto = (gates_i32)((gates_i64)extra * grow_seen / total_grow);
-            main += upto - given;
-            given = upto;
+        gates_i32 main;
+        if (extra < 0 && total_grow > 0) {
+            main = row ? cs->layout_rect.w : cs->layout_rect.h;
+        } else {
+            main = row ? cs->pref.w : cs->pref.h;
+            if (extra > 0 && cs->grow > 0 && total_grow > 0) {
+                grow_seen += cs->grow;
+                /* Exact distribution: cumulative shares, last grower absorbs. */
+                gates_i32 upto = (gates_i32)((extra * grow_seen) / total_grow);
+                main += upto - given;
+                given = upto;
+            }
         }
         if (row) {
             cs->layout_rect.x = cursor;
@@ -989,6 +1157,35 @@ static void arrange_node(gates_tree_t *tree, gates_u32 idx) {
     s->dirty &= ~GATES_DIRTY_LAYOUT;
 }
 
+static gates_size_t root_content_size(const gates_tree_t *tree, gates_rect_t vp) {
+    gates_size_t rmin = gates_i_slot(tree, tree->root)->min;
+    gates_i32 cw = rmin.w > vp.w ? rmin.w : vp.w;
+    gates_i32 ch = rmin.h > vp.h ? rmin.h : vp.h;
+    if (cw > GATES_COORD_MAX) cw = GATES_COORD_MAX;
+    if (ch > GATES_COORD_MAX) ch = GATES_COORD_MAX;
+    return (gates_size_t){ cw, ch };
+}
+
+static void arrange_root(gates_tree_t *tree) {
+    bool v = gates_i_root_vscrollable(tree);
+    bool h = gates_i_root_hscrollable(tree);
+    gates_node_slot_t *root = gates_i_slot(tree, tree->root);
+    if (v || h) {
+        gates_rect_t vp = gates_i_root_viewport(tree);
+        gates_size_t c = root_content_size(tree, vp);
+        tree->root_scroll_x = clamp_off(tree->root_scroll_x, c.w - vp.w);
+        tree->root_scroll_y = clamp_off(tree->root_scroll_y, c.h - vp.h);
+        root->layout_rect = (gates_rect_t){ -tree->root_scroll_x, -tree->root_scroll_y, c.w, c.h };
+    } else {
+        tree->root_scroll_x = 0;
+        tree->root_scroll_y = 0;
+        root->layout_rect = (gates_rect_t){ 0, 0, tree->viewport.w, tree->viewport.h };
+    }
+    tree->root_scroll_x_arranged = tree->root_scroll_x;
+    tree->root_scroll_y_arranged = tree->root_scroll_y;
+    arrange_node(tree, tree->root);
+}
+
 gates_err_t gates_layout_run(gates_tree_t *tree, gates_size_t viewport,
                              const gates_text_backend_t *text) {
     if (tree == nullptr || text == nullptr || text->measure == nullptr ||
@@ -1001,16 +1198,16 @@ gates_err_t gates_layout_run(gates_tree_t *tree, gates_size_t viewport,
     tree->line_height = root_metrics.line_height; /* wheel step unit */
     tree->advance = root_metrics.advance;         /* average width: sizing hints */
     tree->text_backend = text;                    /* for hit testing between layouts */
+    tree->viewport = viewport;
     tree->wrap_changed = false;
     measure_node(tree, tree->root, text);
-    gates_i_slot(tree, tree->root)->layout_rect = (gates_rect_t){ 0, 0, viewport.w, viewport.h };
-    arrange_node(tree, tree->root);
-    if (tree->wrap_changed) {
-        /* A wrap container got another width than it was measured for: measure
-         * again with that width (its height follows it), once. */
+    arrange_root(tree);
+    for (int retry = 0; retry < 2 && tree->wrap_changed; retry++) {
+        /* A wrap/form container got another width than it was measured for:
+         * measure again with that width (and stabilize scrollbars). */
         tree->wrap_changed = false;
         measure_node(tree, tree->root, text);
-        arrange_node(tree, tree->root);
+        arrange_root(tree);
     }
     /* Overlays: measured on their own, placed in the viewport. */
     for (gates_u32 i = 0; i < tree->overlay_count; i++) {
@@ -1167,6 +1364,104 @@ gates_i32 gates_i_scroll_clamp(const gates_tree_t *tree, gates_u32 idx, gates_i3
 gates_i32 gates_i_hscroll_clamp(const gates_tree_t *tree, gates_u32 idx, gates_i32 offset) {
     const gates_node_slot_t *s = gates_i_slot(tree, idx);
     return s->scroll_sideways ? clamp_off(offset, s->content_size.w - viewport_of(s).w) : 0;
+}
+
+static bool root_auto_scroll_enabled(const gates_tree_t *tree) {
+    if (tree == nullptr || tree->root == GATES_NONE) return false;
+    const gates_node_slot_t *r = gates_i_slot(tree, tree->root);
+    return r->layout_kind != GATES_LAYOUT_SCROLL &&
+           r->layout_kind != GATES_LAYOUT_NONE &&
+           r->layout_kind != GATES_LAYOUT_ABSOLUTE;
+}
+
+static void root_bars(const gates_tree_t *tree, bool *v, bool *h) {
+    *v = *h = false;
+    if (!root_auto_scroll_enabled(tree) || tree->viewport.w <= 0 || tree->viewport.h <= 0) {
+        return;
+    }
+    gates_size_t rmin = gates_i_slot(tree, tree->root)->min;
+    *v = rmin.h > tree->viewport.h;
+    *h = rmin.w > tree->viewport.w - (*v ? GATES_SCROLLBAR_PX : 0);
+    if (*h && !*v) {
+        *v = rmin.h > tree->viewport.h - GATES_SCROLLBAR_PX;
+    }
+}
+
+bool gates_i_root_vscrollable(const gates_tree_t *tree) {
+    bool v = false, h = false;
+    root_bars(tree, &v, &h);
+    return v;
+}
+
+bool gates_i_root_hscrollable(const gates_tree_t *tree) {
+    bool v = false, h = false;
+    root_bars(tree, &v, &h);
+    return h;
+}
+
+gates_rect_t gates_i_root_viewport(const gates_tree_t *tree) {
+    if (tree == nullptr) return (gates_rect_t){ 0, 0, 0, 0 };
+    bool v = false, h = false;
+    root_bars(tree, &v, &h);
+    gates_i32 w = tree->viewport.w - (v ? GATES_SCROLLBAR_PX : 0);
+    gates_i32 hpx = tree->viewport.h - (h ? GATES_SCROLLBAR_PX : 0);
+    if (w < 0) w = 0;
+    if (hpx < 0) hpx = 0;
+    return (gates_rect_t){ 0, 0, w, hpx };
+}
+
+gates_rect_t gates_i_root_vtrack(const gates_tree_t *tree) {
+    if (!gates_i_root_vscrollable(tree)) return (gates_rect_t){ 0, 0, 0, 0 };
+    gates_i32 vw = tree->viewport.w;
+    gates_i32 vh = gates_i_root_viewport(tree).h;
+    gates_i32 w = vw < GATES_SCROLLBAR_PX ? vw : GATES_SCROLLBAR_PX;
+    if (w < 0) w = 0;
+    return (gates_rect_t){ vw - w, 0, w, vh };
+}
+
+gates_rect_t gates_i_root_htrack(const gates_tree_t *tree) {
+    if (!gates_i_root_hscrollable(tree)) return (gates_rect_t){ 0, 0, 0, 0 };
+    gates_i32 vh = tree->viewport.h;
+    gates_i32 vw = gates_i_root_viewport(tree).w;
+    gates_i32 h = vh < GATES_SCROLLBAR_PX ? vh : GATES_SCROLLBAR_PX;
+    if (h < 0) h = 0;
+    return (gates_rect_t){ 0, vh - h, vw, h };
+}
+
+gates_rect_t gates_i_root_vthumb(const gates_tree_t *tree) {
+    gates_rect_t track = gates_i_root_vtrack(tree);
+    if (gates_rect_is_empty(track)) return track;
+    gates_rect_t vp = gates_i_root_viewport(tree);
+    gates_size_t c = root_content_size(tree, vp);
+    if (c.h <= 0) return track;
+    gates_i32 y = 0, h = 0;
+    thumb_span(track.h, vp.h, c.h, tree->root_scroll_y, &y, &h);
+    return (gates_rect_t){ track.x, track.y + y, track.w, h };
+}
+
+gates_rect_t gates_i_root_hthumb(const gates_tree_t *tree) {
+    gates_rect_t track = gates_i_root_htrack(tree);
+    if (gates_rect_is_empty(track)) return track;
+    gates_rect_t vp = gates_i_root_viewport(tree);
+    gates_size_t c = root_content_size(tree, vp);
+    if (c.w <= 0) return track;
+    gates_i32 x = 0, w = 0;
+    thumb_span(track.w, vp.w, c.w, tree->root_scroll_x, &x, &w);
+    return (gates_rect_t){ track.x + x, track.y, w, track.h };
+}
+
+gates_i32 gates_i_root_vclamp(const gates_tree_t *tree, gates_i32 offset) {
+    if (!gates_i_root_vscrollable(tree)) return 0;
+    gates_rect_t vp = gates_i_root_viewport(tree);
+    gates_size_t c = root_content_size(tree, vp);
+    return clamp_off(offset, c.h - vp.h);
+}
+
+gates_i32 gates_i_root_hclamp(const gates_tree_t *tree, gates_i32 offset) {
+    if (!gates_i_root_hscrollable(tree)) return 0;
+    gates_rect_t vp = gates_i_root_viewport(tree);
+    gates_size_t c = root_content_size(tree, vp);
+    return clamp_off(offset, c.w - vp.w);
 }
 
 gates_rect_t gates_i_textbox_inner(const gates_tree_t *tree, gates_u32 idx) {

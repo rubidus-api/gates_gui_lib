@@ -6,7 +6,8 @@
 #   4. make dist lays out the package;
 #   5. a consumer builds from a copy of the package alone - the source tree is not on
 #      any path - and runs (host). With a Windows cross compiler present, the Windows
-#      consumer builds the same way (it is run on Windows by hand).
+#      consumer builds the same way (it is run on Windows by hand);
+#   6. make PROVEN_DIR=<another proven tree> builds the libraries from that tree alone.
 set -eu
 CC=${CC:-gcc}
 CC_WIN=${CC_WIN:-x86_64-w64-mingw32-gcc}
@@ -23,7 +24,7 @@ trap 'rm -rf "$tmp"' EXIT
 for h in include/gates/*.h; do
     name=$(basename "$h")
     printf '#include <gates/%s>\n#include <gates/%s>\nint main(void) { return 0; }\n' "$name" "$name" > "$tmp/h.c"
-    check "$CC -std=c23 -Wall -Wextra -Werror -Iinclude -Ivendor/proven/include -fsyntax-only $tmp/h.c 2>$tmp/err" \
+    check "$CC -std=c23 -Wall -Wextra -Werror -Iinclude -I${PROVEN_DIR:-vendor/proven}/include -fsyntax-only $tmp/h.c 2>$tmp/err" \
           "header $name does not compile alone: $(head -3 "$tmp/err" 2>/dev/null)"
     [ "$name" = gates.h ] && continue
     check "grep -q \"#include <gates/$name>\" include/gates/gates.h" "gates.h does not include $name"
@@ -81,6 +82,21 @@ if command -v "$CC_WIN" >/dev/null 2>&1; then
 else
     echo "note: $CC_WIN not found - Windows package part NOT RUN"
 fi
+
+# 6. another proven tree (PROVEN_DIR): a program that carries its own proven builds gates
+#    against it and links that copy only. A copy of the vendored tree elsewhere stands in for it.
+ext=$tmp/ext-proven
+cp -R vendor/proven "$ext"
+check "make -s lib-host PROVEN_DIR=$ext BUILD=$tmp/extbuild >$tmp/ext.log 2>&1 || { tail -5 $tmp/ext.log; false; }" \
+      "make lib-host PROVEN_DIR=... does not build"
+check "grep -q \"$ext/src/proven/memory.c\" $tmp/extbuild/objlib/host/proven/src/proven/memory.d" \
+      "libproven was not built from PROVEN_DIR"
+check "! cat $tmp/extbuild/objlib/host/src/core/*.d $tmp/extbuild/objlib/host/proven/*/*/*.d | grep -q 'vendor/proven'" \
+      "a PROVEN_DIR build still reads vendor/proven"
+check "$CC -std=c23 -Wall -Wextra -Werror -Iinclude -I$ext/include examples/consumer/headless.c \
+       -L$tmp/extbuild/lib/host -lgates_core -lproven -lm -o $tmp/ext-headless 2>$tmp/ext.log || { tail -5 $tmp/ext.log; false; }" \
+      "headless consumer does not link against the PROVEN_DIR libraries"
+check "$tmp/ext-headless | grep -q \"gates $ver: button .Greet. .* ok\"" "headless consumer on PROVEN_DIR failed"
 
 echo "test_package: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

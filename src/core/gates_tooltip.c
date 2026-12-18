@@ -94,7 +94,9 @@ static bool compose(gates_tree_t *tree) {
 /* Below the target (above when it does not fit), inside the window. */
 static void place(gates_tree_t *tree) {
     const gates_text_backend_t *be = tree->text_backend;
-    gates_rect_t view = gates_i_slot(tree, tree->root)->layout_rect;
+    gates_rect_t view = (tree->viewport.w > 0 || tree->viewport.h > 0)
+                            ? (gates_rect_t){ 0, 0, tree->viewport.w, tree->viewport.h }
+                            : gates_i_slot(tree, tree->root)->layout_rect;
     gates_rect_t t = tree->tip_item != 0
                          ? gates_i_toolbar_entry_rect(tree, tree->tip_index, (gates_u32)tree->tip_item - 1)
                          : gates_i_slot(tree, tree->tip_index)->layout_rect;

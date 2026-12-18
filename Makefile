@@ -5,7 +5,12 @@
 
 CC      = gcc
 CFLAGS  ?= -std=c23 -Wall -Wextra -Werror -g
-CPPFLAGS = -Iinclude -Ivendor/proven/include
+# proven_c_lib: the vendored copy by default. A program that links its own proven (one copy per
+# executable) builds gates against that tree instead: make PROVEN_DIR=/path/to/proven_c_lib.
+# Minimum proven version: 0.141.0 (the vendored one; vendor/proven/VENDORED.md).
+PROVEN_DIR ?= vendor/proven
+PROVEN_INC = -I$(PROVEN_DIR)/include -I$(PROVEN_DIR)/fmt/include -I$(PROVEN_DIR)/float/include
+CPPFLAGS = -Iinclude $(PROVEN_INC)
 # Header dependency tracking. Without it, editing an internal header rebuilds
 # only some objects and the resulting struct-layout mismatch corrupts memory
 # silently (hit on 2026-07-26; see LESSONS.md).
@@ -16,20 +21,22 @@ OBJ     := $(BUILD)/obj
 TESTBIN := $(BUILD)/tests
 
 # Compiled proven subset - keep minimal; update vendor/proven/VENDORED.md when it changes.
-PROVEN_SRC := \
-  vendor/proven/src/proven/memory.c \
-  vendor/proven/src/proven/panic.c \
-  vendor/proven/src/proven/arena.c \
-  vendor/proven/src/proven/heap.c \
-  vendor/proven/src/proven/fmt.c \
-  vendor/proven/src/proven/utf.c \
-  vendor/proven/src/proven/u8str.c \
-  vendor/proven/src/proven/buffer.c \
-  vendor/proven/src/proven/u16str.c \
-  vendor/proven/src/proven/u16str_view.c \
-  vendor/proven/src/proven/float_format.c \
-  vendor/proven/src/proven/float_decimal.c \
-  vendor/proven/platform/proven_sys_mem.c
+# Paths are relative to PROVEN_DIR; objects go under $(OBJ)/proven/ whatever the tree.
+PROVEN_FILES := \
+  src/proven/memory.c \
+  src/proven/panic.c \
+  src/proven/arena.c \
+  src/proven/heap.c \
+  src/proven/utf.c \
+  src/proven/u8str.c \
+  src/proven/buffer.c \
+  src/proven/u16str.c \
+  fmt/src/fmt.c \
+  float/src/float_format.c \
+  float/src/decimal_common.c \
+  float/src/decimal_output.c \
+  platform/proven_sys_mem.c
+PROVEN_SRC := $(addprefix $(PROVEN_DIR)/,$(PROVEN_FILES))
 
 CORE_SRC := \
   src/core/gates_tree.c \
@@ -78,7 +85,7 @@ CORE_SRC := \
   src/text/gates_text_buffer.c \
   src/text/gates_text_faces.c
 
-PROVEN_OBJ := $(patsubst %.c,$(OBJ)/%.o,$(PROVEN_SRC))
+PROVEN_OBJ := $(patsubst %.c,$(OBJ)/proven/%.o,$(PROVEN_FILES))
 CORE_OBJ   := $(patsubst %.c,$(OBJ)/%.o,$(CORE_SRC))
 
 TESTS     := test_foundation test_node_pool test_tree test_draw_list test_render_soft \
@@ -99,6 +106,10 @@ $(OBJ)/%.o: %.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(OBJ)/tests/%.o: tests/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(PROVEN_OBJ): $(OBJ)/proven/%.o: $(PROVEN_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
@@ -195,15 +206,23 @@ WIN_LIBS  = -lgdi32 -luser32 -limm32 -ldwmapi -ladvapi32 -luiautomationcore -lol
 PKG      := dist/gates-$(VERSION)
 
 LIB_HOST_CORE   := $(patsubst %.c,$(LOBJ)/host/%.o,$(CORE_SRC))
-LIB_HOST_PROVEN := $(patsubst %.c,$(LOBJ)/host/%.o,$(PROVEN_SRC))
+LIB_HOST_PROVEN := $(patsubst %.c,$(LOBJ)/host/proven/%.o,$(PROVEN_FILES))
 LIB_WIN_GATES   := $(patsubst %.c,$(LOBJ)/win/%.o,$(CORE_SRC) $(WIN32_SRC))
-LIB_WIN_PROVEN  := $(patsubst %.c,$(LOBJ)/win/%.o,$(PROVEN_SRC))
+LIB_WIN_PROVEN  := $(patsubst %.c,$(LOBJ)/win/proven/%.o,$(PROVEN_FILES))
 
 $(LOBJ)/host/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(LIBFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(LOBJ)/win/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC_WIN) $(CPPFLAGS) $(LIBFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(LIB_HOST_PROVEN): $(LOBJ)/host/proven/%.o: $(PROVEN_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(LIBFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(LIB_WIN_PROVEN): $(LOBJ)/win/proven/%.o: $(PROVEN_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC_WIN) $(CPPFLAGS) $(LIBFLAGS) $(DEPFLAGS) -c $< -o $@
 
@@ -240,12 +259,12 @@ dist: lib
 	mkdir -p $(PKG)/include/gates $(PKG)/include/proven $(PKG)/lib/host $(PKG)/examples/consumer
 	cp include/gates/*.h $(PKG)/include/gates/
 	for h in $$(for r in $(PKG_PROVEN_ROOTS); do echo "#include <$$r>"; done | \
-	            $(CC) -std=c23 $(CPPFLAGS) -M -x c - | tr ' \\' '\n\n' | grep '^vendor/proven/include/proven/'); do \
+	            $(CC) -std=c23 $(CPPFLAGS) -M -x c - | tr ' \\' '\n\n' | grep '^$(PROVEN_DIR)/[a-z]*/*include/proven/'); do \
 	    cp $$h $(PKG)/include/proven/; done
 	cp $(LIB_HOST)/libgates_core.a $(LIB_HOST)/libproven.a $(PKG)/lib/host/
 	$(if $(HAVE_WIN),mkdir -p $(PKG)/lib/win64 && cp $(LIB_WIN)/libgates.a $(LIB_WIN)/libproven.a $(PKG)/lib/win64/)
 	cp LICENSE README.md CHANGELOG.md $(PKG)/
-	cp vendor/proven/LICENSE $(PKG)/LICENSE-proven
+	cp $(PROVEN_DIR)/LICENSE $(PKG)/LICENSE-proven
 	cp examples/consumer/Makefile examples/consumer/README.md examples/consumer/headless.c \
 	   examples/consumer/main.c $(PKG)/examples/consumer/
 	cp -R manual manual-ko spec $(PKG)/
@@ -257,7 +276,7 @@ dist-bin: win
 	mkdir -p $(BIN)
 	cp $(WIN_BUILD)/*.exe $(BIN)/
 	cp LICENSE $(BIN)/LICENSE.txt
-	cp vendor/proven/LICENSE $(BIN)/LICENSE-proven.txt
+	cp $(PROVEN_DIR)/LICENSE $(BIN)/LICENSE-proven.txt
 	cp examples/README.md $(BIN)/EXAMPLES.md
 	printf 'gates %s - example programs for Windows 10/11 x64.\r\nNo installation: run any .exe. EXAMPLES.md says what each one shows.\r\nSources: https://github.com/rubidus-api/gates_gui_lib\r\n' "$(VERSION)" > $(BIN)/README.txt
 
@@ -295,7 +314,7 @@ manual-check: dist
 
 # headers, version, symbols, package layout, a consumer built from the package alone.
 package-check:
-	CC=$(CC) CC_WIN=$(CC_WIN) sh tests/test_package.sh
+	CC=$(CC) CC_WIN=$(CC_WIN) PROVEN_DIR=$(PROVEN_DIR) sh tests/test_package.sh
 
 $(WIN_BUILD)/text_conformance.exe: examples/text_conformance/main.c $(CORE_SRC) $(WIN32_SRC) $(PROVEN_SRC) $(WIN_HDRS)
 	@mkdir -p $(WIN_BUILD)

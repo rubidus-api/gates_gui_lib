@@ -233,7 +233,8 @@ static void geom(const gates_tree_t *tree, gates_u32 idx, const struct gates_i_v
     bool vbar = count > (gates_u64)(avail_h / g->row_h);
     bool hbar = v->ncol > 0 && cw > g->inner.w - (vbar ? GATES_SCROLLBAR_PX : 0);
     if (hbar && !vbar) {
-        vbar = count > (gates_u64)((avail_h - GATES_SCROLLBAR_PX) / g->row_h);
+        gates_i32 rem = avail_h - GATES_SCROLLBAR_PX;
+        vbar = count > (gates_u64)(rem > 0 ? rem / g->row_h : 0);
     }
     g->body = (gates_rect_t){ g->inner.x, g->inner.y + header_h,
                               g->inner.w - (vbar ? GATES_SCROLLBAR_PX : 0),
@@ -660,6 +661,19 @@ gates_size_t gates_i_view_measure(const gates_tree_t *tree, const gates_node_slo
     gates_i32 w = v->ncol > 0 ? content_width(v, 0) : 20 * m.advance;
     gates_i32 h = (v->header && v->ncol > 0 ? row_h : 0) + 8 * row_h;
     return (gates_size_t){ w + GATES_SCROLLBAR_PX + 2, h + 2 };
+}
+
+gates_size_t gates_i_view_min(const gates_tree_t *tree, const gates_node_slot_t *s,
+                              const gates_text_backend_t *text) {
+    const struct gates_i_view *v = gates_i_state(tree, s->state_index)->view;
+    gates_text_metrics_t m = text->metrics(text->ctx, gates_i_slot_font(tree, s));
+    gates_i32 row_h = row_height(m.line_height);
+    gates_size_t pref = gates_i_view_measure(tree, s, text);
+    gates_i32 min_w = 6 * m.advance + GATES_SCROLLBAR_PX + 2;
+    gates_i32 min_h = (v->header && v->ncol > 0 ? row_h : 0) + 2 * row_h + 2;
+    if (min_w > pref.w) min_w = pref.w;
+    if (min_h > pref.h) min_h = pref.h;
+    return (gates_size_t){ min_w, min_h };
 }
 
 #define TRY_DRAW(x) do { gates_err_t e_ = (x); if (!gates_is_ok(e_)) return e_; } while (0)
@@ -1886,14 +1900,16 @@ bool gates_i_view_wheel(gates_tree_t *tree, gates_u32 idx, gates_vec2_t wheel) {
     if (!settle(tree, idx, v)) return true; /* the view does not move under a refused edit */
     view_geom_t g;
     geom_now(tree, idx, v, &g);
-    if (wheel.y != 0.0f) {
+    gates_u64 before_first = g.first;
+    gates_i32 before_x = g.scroll_x;
+    if (wheel.y != 0.0f && g.max_first > 0) {
         scroll_rows(tree, idx, v, &g, (gates_i64)(-wheel.y * (float)VIEW_WHEEL_ROWS));
     }
-    if (wheel.x != 0.0f) {
+    if (wheel.x != 0.0f && g.max_x > 0) {
         gates_i32 step = VIEW_STEP_CELLS * gates_i_adv(tree, idx);
         scroll_x_by(tree, idx, v, &g, (gates_i32)(wheel.x * (float)step));
     }
-    return true;
+    return v->first != before_first || v->scroll_x != before_x;
 }
 
 /* -- log view ---------------------------------------------------------------- */

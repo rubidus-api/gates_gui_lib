@@ -572,6 +572,42 @@ static void test_menubar_pointer(void) {
     gates_tree_destroy(t);
 }
 
+/* T079: a menu title under the pointer, with no menu open, shows hover in high contrast too (a
+ * two-unit border in the hot-track colour); light and dark change the fill and draw no such border. */
+static bool ring_in_bar(gates_tree_t *t, gates_node_t bar, const gates_theme_t *th) {
+    gates_draw_list_t dl;
+    GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
+    GT_ASSERT_OK(gates_paint_tree(t, &dl, th, be));
+    gates_rect_t br = gates_node_layout_rect(t, bar);
+    gates_color_t ring = gates_theme_color(th, GATES_COLOR_FOCUS_RING);
+    bool found = false;
+    for (gates_u32 i = 0; i < gates_draw_list_len(&dl); i++) {
+        const gates_draw_cmd_t *c = gates_draw_list_at(&dl, i);
+        if (c->kind == GATES_DRAW_BORDER && c->thickness == 2 && c->rect.y == br.y &&
+            memcmp(&c->color, &ring, sizeof ring) == 0) found = true;
+    }
+    gates_draw_list_deinit(&dl);
+    return found;
+}
+
+static void test_menubar_hover(void) {
+    bapp_t a;
+    make_bapp(&a, (gates_allocator_t){0});
+    gates_tree_t *t = a.t;
+    if (gates_menubar_open_index(t, a.bar) >= 0) click_at(t, title_point(&a, (gates_u32)gates_menubar_open_index(t, a.bar)));
+    GT_ASSERT(gates_menubar_open_index(t, a.bar) == -1);
+    layout(t);
+    gates_theme_t hc;
+    gates_theme_high_contrast(nullptr, &hc);
+    GT_ASSERT(!ring_in_bar(t, a.bar, &hc)); /* nothing under the pointer */
+    pointer(t, GATES_POINTER_MOVE, title_point(&a, 1));
+    GT_ASSERT(gates_menubar_open_index(t, a.bar) == -1);
+    GT_ASSERT(ring_in_bar(t, a.bar, &hc));
+    GT_ASSERT(!ring_in_bar(t, a.bar, gates_theme_light()));
+    GT_ASSERT(!ring_in_bar(t, a.bar, gates_theme_dark()));
+    gates_tree_destroy(t);
+}
+
 static void test_menubar_keyboard(void) {
     bapp_t a;
     make_bapp(&a, (gates_allocator_t){0});
@@ -2338,6 +2374,7 @@ int main(void) {
     test_keymap();
     test_menubar_build();
     test_menubar_pointer();
+    test_menubar_hover();
     test_menubar_keyboard();
     test_menubar_f10_and_dialog();
     test_menu_mnemonics();

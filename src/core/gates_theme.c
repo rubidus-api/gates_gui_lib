@@ -106,7 +106,8 @@ void gates_theme_high_contrast(const gates_system_colors_t *sys, gates_theme_t *
             [GATES_COLOR_CONTROL_BG]          = s->button_face,
             [GATES_COLOR_CONTROL_FG]          = s->button_text,
             [GATES_COLOR_CONTROL_BORDER]      = s->button_text,
-            /* Hover and press keep the colours; the border and focus ring say it. */
+            /* Hover and press keep the colours: a hovered control takes a border in the hot-track
+             * colour (gates_i_hover_ring), a press moves the focus ring to it. */
             [GATES_COLOR_CONTROL_HOVER_BG]    = s->button_face,
             [GATES_COLOR_CONTROL_PRESSED_BG]  = s->button_face,
             [GATES_COLOR_CONTROL_DISABLED_FG] = s->gray_text,

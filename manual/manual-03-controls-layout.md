@@ -4,7 +4,7 @@ Headers: `gates/widget.h`, `gates/layout.h`, `gates/geometry.h`.
 
 ## The control matrix
 
-Every control is one node. The table is the whole finite set in 0.17.0: what the person does
+Every control is one node. The table is the whole finite set in 0.18.0: what the person does
 with it, the keys, the events the program receives, and what a screen reader hears (chapter 10).
 
 | Control | Create | The person | Keys | Events | Accessible as |
@@ -59,7 +59,8 @@ children. The program chooses the container's kind (`gates_layout_set`):
 
 Padding and gap are set per container; `gates_layout_set_child_grow` lets a child take a share
 of the space left over, `gates_layout_set_child_align` places a child that does not stretch.
-Children never overlap in normal flow. A window lays its tree out before painting, in logical
+When space runs short, children with a grow weight give it back first, down to their minimum;
+if the window is smaller still, its content scrolls (0.18.0). Children never overlap in normal flow. A window lays its tree out before painting, in logical
 units; without a window, `gates_layout_run` does it.
 
 Numbers you hand in have limits no window comes near (0.15.0): a padding or gap above

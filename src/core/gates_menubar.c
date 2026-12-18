@@ -222,6 +222,9 @@ gates_err_t gates_i_menubar_paint(const gates_tree_t *tree, gates_u32 idx, gates
             err = gates_draw_rect(dl, tr, gates_theme_color(theme, sel ? GATES_COLOR_SELECTION_BG
                                                                       : GATES_COLOR_CONTROL_HOVER_BG));
         }
+        if (gates_is_ok(err) && gates_i_hover_ring(theme, hot)) {
+            err = gates_draw_border(dl, tr, GATES_HOVER_RING, gates_theme_color(theme, GATES_COLOR_FOCUS_RING));
+        }
         if (gates_is_ok(err)) {
             gates_color_token_t fg = sel ? GATES_COLOR_SELECTION_FG : GATES_COLOR_PANEL_FG;
             err = gates_i_mn_draw(dl, text,

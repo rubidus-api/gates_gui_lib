@@ -167,6 +167,9 @@ static gates_i32 pending_shift(const gates_tree_t *tree, gates_u32 idx, bool acr
         const gates_node_slot_t *as = gates_i_slot(tree, a);
         if (as->layout_kind == GATES_LAYOUT_SCROLL) {
             shift += across ? as->scroll_x - as->scroll_x_arranged : as->scroll_offset - as->scroll_arranged;
+        } else if (a == tree->root && (gates_i_root_vscrollable(tree) || gates_i_root_hscrollable(tree))) {
+            shift += across ? tree->root_scroll_x - tree->root_scroll_x_arranged
+                            : tree->root_scroll_y - tree->root_scroll_y_arranged;
         }
     }
     return shift;
@@ -189,30 +192,48 @@ void gates_i_scroll_into_view(gates_tree_t *tree, gates_u32 idx) {
     for (gates_u32 a = gates_i_slot(tree, idx)->parent; a != GATES_NONE;
          a = gates_i_slot(tree, a)->parent) {
         gates_node_slot_t *as = gates_i_slot(tree, a);
-        if (as->layout_kind != GATES_LAYOUT_SCROLL) {
-            continue;
-        }
-        /* Where the node and this viewport are now, not at the last layout. */
-        gates_rect_t r = gates_i_slot(tree, idx)->layout_rect;
-        r.y -= pending_shift(tree, idx, false);
-        r.x -= pending_shift(tree, idx, true);
-        gates_rect_t vp = gates_i_scroll_viewport(tree, a);
-        vp.y -= pending_shift(tree, a, false);
-        vp.x -= pending_shift(tree, a, true);
-        if (gates_i_scrollable(tree, a)) {
-            gates_i32 delta = r.y < vp.y ? r.y - vp.y
-                              : r.y + r.h > vp.y + vp.h ? (r.y + r.h) - (vp.y + vp.h) : 0;
-            gates_i32 off = gates_i_scroll_clamp(tree, a, as->scroll_offset + delta);
-            if (off != as->scroll_offset) {
-                as->scroll_offset = off;
-                gates_i_mark_dirty(tree, a, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+        if (as->layout_kind == GATES_LAYOUT_SCROLL) {
+            /* Where the node and this viewport are now, not at the last layout. */
+            gates_rect_t r = gates_i_slot(tree, idx)->layout_rect;
+            r.y -= pending_shift(tree, idx, false);
+            r.x -= pending_shift(tree, idx, true);
+            gates_rect_t vp = gates_i_scroll_viewport(tree, a);
+            vp.y -= pending_shift(tree, a, false);
+            vp.x -= pending_shift(tree, a, true);
+            if (gates_i_scrollable(tree, a)) {
+                gates_i32 delta = r.y < vp.y ? r.y - vp.y
+                                  : r.y + r.h > vp.y + vp.h ? (r.y + r.h) - (vp.y + vp.h) : 0;
+                gates_i32 off = gates_i_scroll_clamp(tree, a, as->scroll_offset + delta);
+                if (off != as->scroll_offset) {
+                    as->scroll_offset = off;
+                    gates_i_mark_dirty(tree, a, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+                }
             }
-        }
-        if (gates_i_hscrollable(tree, a)) { /* 0.10.0 */
-            gates_i32 off = gates_i_hscroll_clamp(tree, a, as->scroll_x + into_view(r.x, r.w, vp.x, vp.w));
-            if (off != as->scroll_x) {
-                as->scroll_x = off;
-                gates_i_mark_dirty(tree, a, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+            if (gates_i_hscrollable(tree, a)) { /* 0.10.0 */
+                gates_i32 off = gates_i_hscroll_clamp(tree, a, as->scroll_x + into_view(r.x, r.w, vp.x, vp.w));
+                if (off != as->scroll_x) {
+                    as->scroll_x = off;
+                    gates_i_mark_dirty(tree, a, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+                }
+            }
+        } else if (a == tree->root && (gates_i_root_vscrollable(tree) || gates_i_root_hscrollable(tree))) {
+            gates_rect_t r = gates_i_slot(tree, idx)->layout_rect;
+            r.y -= pending_shift(tree, idx, false);
+            r.x -= pending_shift(tree, idx, true);
+            gates_rect_t vp = gates_i_root_viewport(tree);
+            if (gates_i_root_vscrollable(tree)) {
+                gates_i32 off = gates_i_root_vclamp(tree, tree->root_scroll_y + into_view(r.y, r.h, vp.y, vp.h));
+                if (off != tree->root_scroll_y) {
+                    tree->root_scroll_y = off;
+                    gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+                }
+            }
+            if (gates_i_root_hscrollable(tree)) {
+                gates_i32 off = gates_i_root_hclamp(tree, tree->root_scroll_x + into_view(r.x, r.w, vp.x, vp.w));
+                if (off != tree->root_scroll_x) {
+                    tree->root_scroll_x = off;
+                    gates_i_mark_dirty(tree, tree->root, GATES_DIRTY_LAYOUT | GATES_DIRTY_PAINT);
+                }
             }
         }
     }

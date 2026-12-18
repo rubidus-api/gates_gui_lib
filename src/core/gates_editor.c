@@ -946,6 +946,18 @@ gates_size_t gates_i_editor_measure(const gates_tree_t *tree, const gates_node_s
                            (gates_i32)e->rows * row + 2 * ED_PAD + 2 };
 }
 
+gates_size_t gates_i_editor_min(const gates_tree_t *tree, const gates_node_slot_t *s,
+                                const gates_text_backend_t *text) {
+    gates_size_t pref = gates_i_editor_measure(tree, s, text);
+    gates_text_metrics_t m = text->metrics(text->ctx, gates_i_slot_font(tree, s));
+    gates_i32 row = m.line_height > 0 ? m.line_height : 16;
+    gates_i32 min_w = 8 * m.advance + 2 * ED_PAD + GATES_SCROLLBAR_PX + 2;
+    gates_i32 min_h = 3 * row + 2 * ED_PAD + 2;
+    if (min_w > pref.w) min_w = pref.w;
+    if (min_h > pref.h) min_h = pref.h;
+    return (gates_size_t){ min_w, min_h };
+}
+
 #define TRY_DRAW(x) do { gates_err_t e_ = (x); if (!gates_is_ok(e_)) return e_; } while (0)
 
 /* One line's style bytes (none without a style table). */
@@ -1569,6 +1581,9 @@ bool gates_i_editor_wheel(gates_tree_t *tree, gates_u32 idx, gates_vec2_t wheel)
     if (e == nullptr) return false;
     ed_geom g;
     geom_now(tree, idx, e, &g);
+    gates_u32 before_top = e->top;
+    gates_u32 before_row = e->top_row;
+    gates_i32 before_x = e->scroll_x;
     if (wheel.y != 0.0f) {
         lay_t L = lay_of(tree, idx, &g);
         dpos top = advance_rows(tree, &L, e, (dpos){ g.top, g.top_row }, -(gates_i64)(wheel.y * (float)ED_WHEEL_LINES),
@@ -1580,8 +1595,11 @@ bool gates_i_editor_wheel(gates_tree_t *tree, gates_u32 idx, gates_vec2_t wheel)
         gates_i32 sx = g.scroll_x + (gates_i32)(wheel.x * (float)(4 * gates_i_adv(tree, idx)));
         e->scroll_x = sx < 0 ? 0 : sx > g.max_x ? g.max_x : sx;
     }
-    gates_i_mark_dirty(tree, idx, GATES_DIRTY_PAINT);
-    return true;
+    if (e->top != before_top || e->top_row != before_row || e->scroll_x != before_x) {
+        gates_i_mark_dirty(tree, idx, GATES_DIRTY_PAINT);
+        return true;
+    }
+    return false;
 }
 
 /* -- highlighting, marks, find -------------------------------------------------------- */

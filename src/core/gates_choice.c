@@ -141,6 +141,7 @@ static gates_err_t options_create(gates_tree_t *tree, gates_node_t parent, gates
     st->opt_count = count;
     st->opt_sel = selected_id;
     st->opt_press = -1;
+    st->opt_hover = -1;
     *out_node = node;
     return GATES_OK;
 }
@@ -173,6 +174,7 @@ gates_err_t gates_options_set(gates_tree_t *tree, gates_node_t node,
     st->opts = opts;
     st->opt_count = count;
     st->opt_press = -1;
+    st->opt_hover = -1;
     if (st->opt_sel != 0 && gates_i_option_find(st, st->opt_sel) == nullptr) {
         st->opt_sel = 0;
         st->revision++;
@@ -373,7 +375,7 @@ gates_size_t gates_i_options_measure(const gates_tree_t *tree, const gates_node_
 
 static gates_err_t paint_radio(const gates_tree_t *tree, gates_u32 idx, gates_draw_list_t *dl,
                                const gates_theme_t *theme, const gates_text_backend_t *text,
-                               bool inert) {
+                               bool inert, bool hovered) {
     const gates_node_slot_t *s = gates_i_slot(tree, idx);
     const gates_widget_state_t *st = gates_i_state(tree, s->state_index);
     gates_i32 font = gates_i_font(tree, idx);
@@ -389,9 +391,13 @@ static gates_err_t paint_radio(const gates_tree_t *tree, gates_u32 idx, gates_dr
         gates_rect_t row = { r.x, r.y + (gates_i32)i * row_h, r.w, row_h };
         gates_rect_t box = { row.x, row.y + (row_h - GATES_CHECK_BOX) / 2, GATES_CHECK_BOX,
                              GATES_CHECK_BOX };
-        err = gates_draw_rect(dl, box, gates_theme_color(theme, GATES_COLOR_CONTROL_BG));
+        bool hot = hovered && !inert && !o->disabled && st->opt_hover == (gates_i32)i;
+        err = gates_draw_rect(dl, box, gates_theme_color(theme, hot ? GATES_COLOR_CONTROL_HOVER_BG
+                                                                    : GATES_COLOR_CONTROL_BG));
         if (gates_is_ok(err)) {
-            err = gates_draw_border(dl, box, 1, gates_theme_color(theme, GATES_COLOR_CONTROL_BORDER));
+            err = gates_draw_border(dl, box, hot ? GATES_HOVER_RING : 1,
+                                    gates_theme_color(theme, hot ? gates_i_box_hover_border(theme)
+                                                                 : GATES_COLOR_CONTROL_BORDER));
         }
         if (gates_is_ok(err) && o->id == st->opt_sel) {
             err = gates_draw_rect(dl, (gates_rect_t){ box.x + 3, box.y + 3, box.w - 6, box.h - 6 },
@@ -433,9 +439,11 @@ static gates_err_t paint_choice(const gates_tree_t *tree, gates_u32 idx, gates_d
     }
     gates_err_t err = gates_draw_rect(dl, r, fill);
     if (gates_is_ok(err)) {
+        bool hover_ring = !inert && tree->focus != idx && gates_i_hover_ring(theme, hovered);
         err = gates_draw_border(dl, r, tree->focus == idx ? gates_i_button_ring(theme)
+                                       : hover_ring       ? GATES_HOVER_RING
                                                           : GATES_TEXTBOX_BORDER,
-                                gates_theme_color(theme, tree->focus == idx
+                                gates_theme_color(theme, tree->focus == idx || hover_ring
                                                              ? GATES_COLOR_FOCUS_RING
                                                              : GATES_COLOR_CONTROL_BORDER));
     }
@@ -468,6 +476,6 @@ gates_err_t gates_i_options_paint(const gates_tree_t *tree, gates_u32 idx, gates
     }
     bool inert = gates_i_widget_inert(tree, st);
     return s->kind == GATES_NODE_RADIO
-               ? paint_radio(tree, idx, dl, theme, text, inert)
+               ? paint_radio(tree, idx, dl, theme, text, inert, hovered)
                : paint_choice(tree, idx, dl, theme, text, inert, pressed, hovered);
 }

@@ -1574,7 +1574,10 @@ Measured content size (valid after gates_layout_run).
 gates_size_t gates_layout_scroll_content(const gates_tree_t *tree, gates_node_t node);
 ```
 
-Child properties.
+Child properties. A grow weight shares a row's or column's spare space; when the space
+is short (0.18.0) the children with a weight give it back by the same weights, down to
+their minimum (a view, editor, toolbar or tab strip, and a growing label or text box, to a
+few characters; anything else to its preferred size); children without one keep theirs.
 
 ```c
 [[nodiscard]] gates_err_t gates_layout_set_child_grow(gates_tree_t *tree, gates_node_t node, gates_u8 weight);
@@ -1589,8 +1592,11 @@ ABSOLUTE child: requested rect relative to the parent's content box (each number
 ```
 
 Runs measure + arrange over the whole tree; root gets {0,0,viewport} (a viewport past
-GATES_COORD_MAX is held to it, 0.15.0).
-Clears the tree's layout-dirty bit.
+GATES_COORD_MAX is held to it, 0.15.0). When the viewport is smaller than the root's
+minimum size (0.18.0; not for a SCROLL, ABSOLUTE or plain root) the root keeps that
+minimum and the window scrolls it: scroll bars at the right and bottom edges, the wheel
+(what a scroll area under the pointer does not take), thumb drags and focus moves scroll
+it, and assistive technology sees it. Clears the tree's layout-dirty bit.
 
 ```c
 [[nodiscard]] gates_err_t gates_layout_run(gates_tree_t *tree, gates_size_t viewport, const gates_text_backend_t *text);

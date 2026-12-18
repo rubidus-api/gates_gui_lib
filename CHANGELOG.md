@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.18.0] - 2026-12-18
+
+Small windows stay usable: growing children shrink first, then the window scrolls.
+
+### Added
+
+- A window smaller than its content scrolls it (not when the root is a scroll area, absolute or
+  plain): scroll bars at the right and bottom edges, the wheel (what a scroll area under the
+  pointer does not take), thumb drags, focus moves into view, and the scroll position for
+  assistive technology; tooltips stay inside the window.
+- Hover in every theme: a check box, and the radio row under the pointer, take the hover background
+  and a 2-unit border (accent; the hot-track colour in high contrast). In high contrast a hovered
+  button, choice and menu title take a 2-unit hot-track border, thinner than the focus ring.
+  Disabled controls show none.
+- `make PROVEN_DIR=/path/to/proven_c_lib` builds gates and `libproven` from another proven tree
+  (default `vendor/proven`), so a program that carries its own proven links one copy only
+  (`vendor/proven/VENDORED.md`).
+
+### Changed
+
+- When a row or column is short of space, children with a grow weight give it back by their
+  weights down to their minimum (views, editors, toolbars, tab strips and growing labels and text
+  boxes a few characters; anything else its preferred size). Before, every child kept its
+  preferred size and ran past the edge. A split's minimum honours its ratio.
+- A split's panes are clipped to their own area; the handle is a 1-unit divider with a 2-unit grip
+  that lights up while hovered or dragged.
+- The bundled proven_c_lib is v0.141.0 (was v0.129.0), in upstream's split layout (`include/`,
+  `src/`, `platform/`, `fmt/`, `float/`); gates needs proven v0.141.0 or later. Rebuild clean
+  (`make clean`): proven objects moved under `build/obj/proven/`.
+
 ## [0.17.0] - 2026-12-11
 
 The light and dark themes follow the workspace UI guide (its default palette "inanis").

@@ -52,6 +52,13 @@ ring one unit thicker than the theme's width and is also filled: the control bac
 does not show state by background (high contrast) or where the text would fall under 4.5:1, the
 selection colours.
 
+Hover shows in every theme. Buttons, choices, toolbar buttons and menu titles take the hover
+background; in high contrast, where hover keeps the system colours, a button, choice or menu title
+under the pointer takes a 2-unit border in the hot-track colour (the focus ring's), thinner than the
+focus ring. A check box, and the radio row under the pointer, take the hover background in the box
+and a 2-unit border: the accent, or the hot-track colour in high contrast. Disabled controls and
+rows show no hover.
+
 The built-in light and dark themes are the workspace UI guide's default palette
 "inanis" (0.17.0): a pale violet background and a deep one, an orange focus ring, a light violet
 selection with ordinary text, a red for errors. Besides the control tokens the theme carries the

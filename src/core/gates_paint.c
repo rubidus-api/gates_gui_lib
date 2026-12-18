@@ -95,12 +95,14 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
             gates_i_focus_fill(ctx->theme, &fill, &text_fg);
         }
         emit(ctx, gates_draw_rect(ctx->dl, r, fill));
+        bool hover_ring = !disabled && !has_focus && gates_i_hover_ring(ctx->theme, hovered);
         emit(ctx, gates_draw_border(ctx->dl, r,
                                     has_focus ? gates_i_button_ring(ctx->theme)
+                                    : hover_ring ? GATES_HOVER_RING
                                     : dflt && !accent ? GATES_BUTTON_BORDER + 1
                                                       : GATES_BUTTON_BORDER,
                                     gates_theme_color(ctx->theme,
-                                                      has_focus ? GATES_COLOR_FOCUS_RING
+                                                      has_focus || hover_ring ? GATES_COLOR_FOCUS_RING
                                                       : accent  ? GATES_COLOR_ACCENT
                                                                 : GATES_COLOR_CONTROL_BORDER)));
         gates_str_t text = node_text(tree, s);
@@ -125,10 +127,13 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
     case GATES_NODE_CHECKBOX: {
         gates_rect_t box = { r.x, r.y + (r.h - GATES_CHECK_BOX) / 2,
                              GATES_CHECK_BOX, GATES_CHECK_BOX };
+        bool box_hot = hovered && !disabled;
         emit(ctx, gates_draw_rect(ctx->dl, box,
-                                  gates_theme_color(ctx->theme, GATES_COLOR_CONTROL_BG)));
-        emit(ctx, gates_draw_border(ctx->dl, box, 1,
-                                    gates_theme_color(ctx->theme, GATES_COLOR_CONTROL_BORDER)));
+                                  gates_theme_color(ctx->theme, box_hot ? GATES_COLOR_CONTROL_HOVER_BG
+                                                                        : GATES_COLOR_CONTROL_BG)));
+        emit(ctx, gates_draw_border(ctx->dl, box, box_hot ? GATES_HOVER_RING : 1,
+                                    gates_theme_color(ctx->theme, box_hot ? gates_i_box_hover_border(ctx->theme)
+                                                                          : GATES_COLOR_CONTROL_BORDER)));
         if (st != nullptr && st->checked) {
             gates_rect_t mark = { box.x + 3, box.y + 3, box.w - 6, box.h - 6 };
             emit(ctx, gates_draw_rect(ctx->dl, mark,
@@ -379,6 +384,61 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
                                       gates_theme_color(ctx->theme,
                                                         GATES_COLOR_CONTROL_BORDER)));
         }
+    } else if (s->layout_kind == GATES_LAYOUT_SPLIT) {
+        for (gates_u32 c = s->first_child; c != GATES_NONE;
+             c = gates_i_slot(tree, c)->next_sibling) {
+            gates_err_t pushed = gates_draw_clip_push(ctx->dl,
+                                                      gates_i_slot(tree, c)->layout_rect);
+            emit(ctx, pushed);
+            paint_node(ctx, c);
+            if (gates_is_ok(pushed)) {
+                emit(ctx, gates_draw_clip_pop(ctx->dl));
+            }
+        }
+        if (s->child_count >= 1) {
+            gates_rect_t handle = gates_i_split_handle(tree, idx);
+            bool hot = (tree->drag_kind == GATES_DRAG_SPLIT && tree->drag_node == idx) ||
+                       tree->split_hover == idx;
+            gates_color_token_t line_tok = hot
+                ? (gates_i_theme_shows_state_by_bg(ctx->theme) && gates_i_theme_has_accent(ctx->theme)
+                       ? GATES_COLOR_ACCENT
+                       : GATES_COLOR_FOCUS_RING)
+                : GATES_COLOR_CONTROL_BORDER;
+            gates_color_t line_col = gates_theme_color(ctx->theme, line_tok);
+            emit(ctx, gates_draw_rect(ctx->dl, handle,
+                                      gates_theme_color(ctx->theme, GATES_COLOR_PANEL_BG)));
+            if (!gates_rect_is_empty(handle)) {
+                if (s->split_vertical) {
+                    emit(ctx, gates_draw_rect(ctx->dl,
+                                              (gates_rect_t){ handle.x, handle.y + (handle.h - 1) / 2,
+                                                              handle.w, 1 },
+                                              line_col));
+                    if (handle.w >= 16) {
+                        gates_i32 len = handle.w - 8;
+                        if (len > 28) len = 28;
+                        emit(ctx, gates_draw_rect(ctx->dl,
+                                                  (gates_rect_t){ handle.x + (handle.w - len) / 2,
+                                                                  handle.y + (handle.h - 2) / 2,
+                                                                  len, 2 },
+                                                  line_col));
+                    }
+                } else {
+                    emit(ctx, gates_draw_rect(ctx->dl,
+                                              (gates_rect_t){ handle.x + (handle.w - 1) / 2, handle.y,
+                                                              1, handle.h },
+                                              line_col));
+                    if (handle.h >= 16) {
+                        gates_i32 len = handle.h - 8;
+                        if (len > 28) len = 28;
+                        emit(ctx, gates_draw_rect(ctx->dl,
+                                                  (gates_rect_t){ handle.x + (handle.w - 2) / 2,
+                                                                  handle.y + (handle.h - len) / 2,
+                                                                  2, len },
+                                                  line_col));
+                    }
+                }
+            }
+        }
     } else {
         for (gates_u32 c = s->first_child; c != GATES_NONE;
              c = gates_i_slot(tree, c)->next_sibling) {
@@ -386,14 +446,6 @@ static void paint_node(paint_ctx_t *ctx, gates_u32 idx) {
         }
         if (s->kind == GATES_NODE_TABS) { /* the page's frame, over it (0.14.0) */
             emit(ctx, gates_i_tabs_frame_paint(tree, idx, ctx->dl, ctx->theme));
-        }
-        if (s->layout_kind == GATES_LAYOUT_SPLIT && s->child_count >= 1) {
-            gates_rect_t handle = gates_i_split_handle(tree, idx);
-            emit(ctx, gates_draw_rect(ctx->dl, handle,
-                                      gates_theme_color(ctx->theme, GATES_COLOR_CONTROL_BG)));
-            emit(ctx, gates_draw_border(ctx->dl, handle, 1,
-                                        gates_theme_color(ctx->theme,
-                                                          GATES_COLOR_CONTROL_BORDER)));
         }
     }
     s->dirty &= ~GATES_DIRTY_PAINT;
@@ -409,11 +461,42 @@ gates_err_t gates_paint_tree(gates_tree_t *tree, gates_draw_list_t *dl,
     /* Root background: window token, then the root goes through the ordinary
      * node path so every layout kind (stack/scroll/split) behaves identically
      * at the root as anywhere else. */
-    emit(&ctx, gates_draw_rect(dl, gates_i_slot(tree, tree->root)->layout_rect,
+    gates_rect_t view = (tree->viewport.w > 0 || tree->viewport.h > 0)
+                            ? (gates_rect_t){ 0, 0, tree->viewport.w, tree->viewport.h }
+                            : gates_i_slot(tree, tree->root)->layout_rect;
+    emit(&ctx, gates_draw_rect(dl, view,
                                gates_theme_color(theme, GATES_COLOR_WINDOW_BG)));
-    paint_node(&ctx, tree->root);
+    bool rv = gates_i_root_vscrollable(tree);
+    bool rh = gates_i_root_hscrollable(tree);
+    if (rv || rh) {
+        gates_err_t pushed = gates_draw_clip_push(dl, gates_i_root_viewport(tree));
+        emit(&ctx, pushed);
+        paint_node(&ctx, tree->root);
+        if (gates_is_ok(pushed)) {
+            emit(&ctx, gates_draw_clip_pop(dl));
+        }
+        if (rv) {
+            emit(&ctx, gates_draw_rect(dl, gates_i_root_vtrack(tree),
+                                       gates_theme_color(theme, GATES_COLOR_PANEL_BG)));
+            emit(&ctx, gates_draw_rect(dl, gates_i_root_vthumb(tree),
+                                       gates_theme_color(theme, GATES_COLOR_CONTROL_BORDER)));
+        }
+        if (rh) {
+            emit(&ctx, gates_draw_rect(dl, gates_i_root_htrack(tree),
+                                       gates_theme_color(theme, GATES_COLOR_PANEL_BG)));
+            emit(&ctx, gates_draw_rect(dl, gates_i_root_hthumb(tree),
+                                       gates_theme_color(theme, GATES_COLOR_CONTROL_BORDER)));
+        }
+        if (rv && rh) {
+            gates_rect_t vt = gates_i_root_vtrack(tree);
+            gates_rect_t ht = gates_i_root_htrack(tree);
+            emit(&ctx, gates_draw_rect(dl, (gates_rect_t){ vt.x, ht.y, vt.w, ht.h },
+                                       gates_theme_color(theme, GATES_COLOR_PANEL_BG)));
+        }
+    } else {
+        paint_node(&ctx, tree->root);
+    }
     /* Overlays on top, in order; a dialog dims everything below it. */
-    gates_rect_t view = gates_i_slot(tree, tree->root)->layout_rect;
     for (gates_u32 i = 0; i < tree->overlay_count; i++) {
         if (tree->overlays[i].kind == GATES_NODE_DIALOG) {
             emit(&ctx, gates_draw_rect(dl, view,

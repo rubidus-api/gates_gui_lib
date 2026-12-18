@@ -170,6 +170,8 @@ typedef enum gates_drag_kind_i {
     GATES_DRAG_EDITOR_VTHUMB,
     GATES_DRAG_EDITOR_HTHUMB,
     GATES_DRAG_SPIN,             /* 0.8.0: a spin arrow held down repeats */
+    GATES_DRAG_ROOT_VTHUMB,      /* root viewport auto-scroll thumbs */
+    GATES_DRAG_ROOT_HTHUMB,
 } gates_drag_kind_i;
 
 typedef enum gates_align_i {
@@ -248,6 +250,7 @@ typedef struct gates_widget_state_t {
     gates_u32 opt_count;
     gates_u32 opt_sel;           /* selected id, 0 = none */
     gates_i32 opt_press;         /* radio: row a press started on, -1 = none */
+    gates_i32 opt_hover;         /* radio: row under the pointer while hovered, -1 = none */
     /* Virtual view: columns, model binding, scroll and selection. */
     struct gates_i_view *view;
     /* Label with a mnemonic target (0.3.0). */
@@ -314,6 +317,7 @@ typedef struct gates_node_slot_t {
     gates_i32 gap;
     gates_u32 active_child;  /* STACK: index into child order */
     gates_rect_t abs_rect;   /* ABSOLUTE child request */
+    gates_size_t min;        /* measure() minimum size */
     gates_size_t pref;       /* measure() result */
     gates_rect_t layout_rect;/* arrange() result */
 
@@ -364,7 +368,15 @@ struct gates_tree {
 
     /* Interaction state (slot indices or GATES_NONE). */
     gates_u32 hover;
+    gates_u32 split_hover;   /* hovered split handle's split node, or GATES_NONE */
     gates_u32 pressed;
+
+    /* Root viewport auto-scroll when viewport < root->min. */
+    gates_size_t viewport;
+    gates_i32 root_scroll_x;
+    gates_i32 root_scroll_y;
+    gates_i32 root_scroll_x_arranged;
+    gates_i32 root_scroll_y_arranged;
 
     /* Active drag on a split handle or scroll thumb. */
     gates_u32 drag_node;
@@ -756,6 +768,8 @@ gates_err_t gates_i_view_scroll_set(gates_tree_t *tree, gates_u32 idx, gates_u32
 gates_err_t gates_i_view_scroll_step(gates_tree_t *tree, gates_u32 idx, gates_i32 amount, bool page);
 gates_size_t gates_i_view_measure(const gates_tree_t *tree, const gates_node_slot_t *s,
                                   const gates_text_backend_t *text);
+gates_size_t gates_i_view_min(const gates_tree_t *tree, const gates_node_slot_t *s,
+                              const gates_text_backend_t *text);
 gates_err_t gates_i_view_paint(const gates_tree_t *tree, gates_u32 idx, gates_draw_list_t *dl,
                                const gates_theme_t *theme, const gates_text_backend_t *text);
 bool gates_i_view_key(gates_tree_t *tree, gates_u32 idx, const gates_key_event_t *ev);
@@ -996,6 +1010,8 @@ void gates_i_editor_free(gates_tree_t *tree, gates_widget_state_t *st);
 gates_u32 gates_i_editor_caret(const gates_widget_state_t *st);
 gates_size_t gates_i_editor_measure(const gates_tree_t *tree, const gates_node_slot_t *s,
                                     const gates_text_backend_t *text);
+gates_size_t gates_i_editor_min(const gates_tree_t *tree, const gates_node_slot_t *s,
+                                const gates_text_backend_t *text);
 gates_err_t gates_i_editor_paint(const gates_tree_t *tree, gates_u32 idx, gates_draw_list_t *dl,
                                  const gates_theme_t *theme, const gates_text_backend_t *text);
 bool gates_i_editor_key(gates_tree_t *tree, gates_u32 idx, const gates_key_event_t *ev);
@@ -1113,6 +1129,17 @@ gates_rect_t gates_i_hscroll_track(const gates_tree_t *tree, gates_u32 idx);
 gates_rect_t gates_i_hscroll_thumb(const gates_tree_t *tree, gates_u32 idx);
 gates_i32 gates_i_hscroll_clamp(const gates_tree_t *tree, gates_u32 idx, gates_i32 offset);
 
+/* Root viewport auto-scroll geometry (owned by gates_layout.c). */
+bool gates_i_root_vscrollable(const gates_tree_t *tree);
+bool gates_i_root_hscrollable(const gates_tree_t *tree);
+gates_rect_t gates_i_root_viewport(const gates_tree_t *tree);
+gates_rect_t gates_i_root_vtrack(const gates_tree_t *tree);
+gates_rect_t gates_i_root_vthumb(const gates_tree_t *tree);
+gates_rect_t gates_i_root_htrack(const gates_tree_t *tree);
+gates_rect_t gates_i_root_hthumb(const gates_tree_t *tree);
+gates_i32 gates_i_root_vclamp(const gates_tree_t *tree, gates_i32 offset);
+gates_i32 gates_i_root_hclamp(const gates_tree_t *tree, gates_i32 offset);
+
 /* Text area inside a textbox's border and padding (empty for other kinds). */
 gates_rect_t gates_i_textbox_inner(const gates_tree_t *tree, gates_u32 idx);
 
@@ -1129,5 +1156,14 @@ bool gates_i_is_default_button(const gates_tree_t *tree, const gates_widget_stat
 bool gates_i_theme_has_accent(const gates_theme_t *t);  /* false for a theme filled before 0.17.0 */
 bool gates_i_theme_shows_state_by_bg(const gates_theme_t *t);
 void gates_i_accent_fill(const gates_theme_t *t, bool hovered, gates_color_t *bg, gates_color_t *fg);
+/* Hover that every theme shows (owner 2026-12-12). A theme that does not show state by background (high
+ * contrast) draws a hovered button, choice or menu title with a GATES_HOVER_RING-wide border in the focus
+ * ring's colour (the system hot-track colour), thinner than the focus ring. A check box or radio box under
+ * the pointer takes the hover background and a GATES_HOVER_RING-wide border in gates_i_box_hover_border. */
+#define GATES_HOVER_RING 2
+static inline bool gates_i_hover_ring(const gates_theme_t *t, bool hovered) {
+    return hovered && !gates_i_theme_shows_state_by_bg(t);
+}
+gates_color_token_t gates_i_box_hover_border(const gates_theme_t *t);
 
 #endif /* GATES_TREE_INTERNAL_H */

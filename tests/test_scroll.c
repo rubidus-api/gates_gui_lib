@@ -2,7 +2,11 @@
 #include <gates/ui.h>
 #include <gates/widget.h>
 #include <gates/access.h>
+#include <gates/view.h>
+#include <gates/render.h>
 #include "gates_test.h"
+
+#include <string.h>
 
 #define VIEW_W 100
 #define VIEW_H 50
@@ -576,6 +580,284 @@ static void test_sideways_stale_rects(void) {
     gates_tree_destroy(x.t);
 }
 
+static gates_u64 eb_count(void *u) { return *(gates_u64 *)u; }
+static gates_item_id_t eb_id(void *u, gates_u64 row) { (void)u; return row + 1; }
+static bool eb_idx(void *u, gates_item_id_t id, gates_u64 *row) {
+    gates_u64 n = *(gates_u64 *)u;
+    if (id == 0 || id > n) return false;
+    *row = id - 1;
+    return true;
+}
+static gates_err_t eb_cell(void *u, gates_item_id_t id, gates_column_id_t col, gates_cell_t *out) {
+    (void)u; (void)id; (void)col;
+    out->text = GATES_STR("item");
+    return GATES_OK;
+}
+
+static bool color_eq(gates_color_t a, gates_color_t b) {
+    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}
+
+static void test_root_auto_scroll_bars_and_paint(void) {
+    gates_tree_t *t = nullptr;
+    GT_ASSERT_OK(gates_tree_create(&(gates_tree_desc_t){0}, &t));
+    gates_node_t root = gates_tree_root(t);
+    GT_ASSERT_OK(gates_layout_set(t, root, GATES_LAYOUT_KIND_COLUMN));
+    gates_node_t wide = GATES_NODE_NULL, btns[8];
+    GT_ASSERT_OK(gates_label_create(t, root, GATES_STR("123456789012345678901234567890"), &wide)); /* 240px */
+    for (int i = 0; i < 8; i++) {
+        GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("Button"), nullptr, nullptr, &btns[i]));
+    }
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 600, 600 }, be));
+    gates_i32 min_w = gates_node_preferred_size(t, wide).w; /* 240 */
+    gates_i32 min_h = gates_node_preferred_size(t, wide).h + 8 * gates_node_preferred_size(t, btns[0]).h;
+
+    /* Large viewport: no root scrollbars, root rect matches viewport. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ min_w + 60, min_h + 60 }, be));
+    gates_rect_t rr = gates_node_layout_rect(t, root);
+    GT_ASSERT(rr.x == 0 && rr.y == 0 && rr.w == min_w + 60 && rr.h == min_h + 60);
+    GT_ASSERT(!gates_access_scroll_info(t, root, nullptr, nullptr));
+    gates_u32 hp = 0, hg = 0;
+    GT_ASSERT(!gates_access_hscroll_info(t, root, &hp, &hg));
+
+    /* Short viewport: vertical scrollbar only; root clips to viewport - bar. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ min_w + 60, 100 }, be));
+    GT_ASSERT(gates_access_scroll_info(t, root, &hp, &hg) && hg < GATES_ACCESS_SCROLL_MAX);
+    GT_ASSERT(!gates_access_hscroll_info(t, root, &hp, &hg));
+    gates_draw_list_t dl;
+    GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
+    GT_ASSERT_OK(gates_paint_tree(t, &dl, theme, be));
+    GT_ASSERT(count_kind(&dl, GATES_DRAW_CLIP_PUSH) == 1);
+    GT_ASSERT(count_kind(&dl, GATES_DRAW_CLIP_POP) == 1);
+    GT_ASSERT(gates_draw_list_balanced(&dl));
+    const gates_draw_cmd_t *vthumb = gates_draw_list_at(&dl, gates_draw_list_len(&dl) - 1);
+    GT_ASSERT(vthumb->rect.x == min_w + 60 - GATES_SCROLLBAR_PX && vthumb->rect.w == GATES_SCROLLBAR_PX);
+
+    /* Coupled case: height == min_h, width < min_w -> hbar appears and forces vbar too. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 140, min_h }, be));
+    GT_ASSERT(gates_access_scroll_info(t, root, &hp, &hg));
+    GT_ASSERT(gates_access_hscroll_info(t, root, &hp, &hg));
+
+    /* Narrow + short: both scrollbars + corner rect. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 140, 100 }, be));
+    gates_draw_list_reset(&dl);
+    GT_ASSERT_OK(gates_paint_tree(t, &dl, theme, be));
+    GT_ASSERT(gates_draw_list_balanced(&dl));
+    const gates_draw_cmd_t *corner = gates_draw_list_at(&dl, gates_draw_list_len(&dl) - 1);
+    GT_ASSERT(corner->kind == GATES_DRAW_RECT &&
+              corner->rect.x == 140 - GATES_SCROLLBAR_PX &&
+              corner->rect.y == 100 - GATES_SCROLLBAR_PX &&
+              corner->rect.w == GATES_SCROLLBAR_PX && corner->rect.h == GATES_SCROLLBAR_PX);
+
+    /* Scroll down, then resize back large -> scroll resets to 0 and bars vanish. */
+    GT_ASSERT_OK(gates_access_scroll_to(t, root, GATES_ACCESS_SCROLL_MAX));
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 140, 100 }, be));
+    GT_ASSERT(gates_node_layout_rect(t, root).y < 0);
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ min_w + 60, min_h + 60 }, be));
+    GT_ASSERT(gates_node_layout_rect(t, root).x == 0 && gates_node_layout_rect(t, root).y == 0);
+    GT_ASSERT(!gates_access_scroll_info(t, root, nullptr, nullptr));
+
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(t);
+}
+
+static void test_root_auto_scroll_input_focus_access(void) {
+    gates_tree_t *t = nullptr;
+    GT_ASSERT_OK(gates_tree_create(&(gates_tree_desc_t){0}, &t));
+    gates_node_t root = gates_tree_root(t);
+    GT_ASSERT_OK(gates_layout_set(t, root, GATES_LAYOUT_KIND_COLUMN));
+
+    /* A small 2-row non-scrolling view at the top, wide label, and 8 buttons below. */
+    static const gates_column_desc_t cols[] = { { .id = 1, .label = GATES_STR_INIT("Col"), .width = 100 } };
+    gates_node_t view = GATES_NODE_NULL;
+    GT_ASSERT_OK(gates_view_create(t, root, &(gates_view_desc_t){ .columns = cols, .column_count = 1, .header = true },
+                                   &view));
+    gates_u64 nrows = 2;
+    gates_rows_model_t m = { .user = &nrows, .count = eb_count, .id_at = eb_id, .index_of = eb_idx, .cell = eb_cell };
+    GT_ASSERT_OK(gates_view_set_model(t, view, &m));
+    gates_node_t btns[8];
+    for (int i = 0; i < 8; i++) {
+        GT_ASSERT_OK(gates_button_create(t, root, GATES_STR("VeryWideButtonLabelForRootScroll"), nullptr, nullptr, &btns[i]));
+    }
+
+    gates_i32 vw = 160, vh = 120;
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ vw, vh }, be));
+    gates_access_info_t rinfo = {0};
+    GT_ASSERT_OK(gates_access_info(t, root, 0, &rinfo));
+    GT_ASSERT((rinfo.actions & GATES_ACCESS_SCROLL) != 0);
+
+    /* Last button is offscreen initially. */
+    gates_access_info_t binfo = {0};
+    GT_ASSERT_OK(gates_access_info(t, btns[7], 0, &binfo));
+    GT_ASSERT((binfo.states & GATES_ACCESS_OFFSCREEN) != 0);
+
+    /* Hit test on vertical scrollbar lands on root, not a button. */
+    GT_ASSERT(gates_node_eq(gates_hit_test(t, (gates_point_t){ vw - 3, 10 }), root));
+
+    /* Wheel over the non-scrolling view bubbles to root vertical scroll. */
+    gates_rect_t vr = gates_node_layout_rect(t, view);
+    gates_pointer_event_t w = { .action = GATES_POINTER_WHEEL, .pos = { vr.x + 10, vr.y + 10 }, .wheel = { 0.0f, -1.0f } };
+    (void)gates_input_pointer(t, &w);
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ vw, vh }, be));
+    GT_ASSERT(gates_node_layout_rect(t, root).y < 0);
+
+    /* Shift+wheel scrolls root horizontally. */
+    gates_pointer_event_t hw = { .action = GATES_POINTER_WHEEL, .pos = { 20, 20 }, .wheel = { 1.0f, 0.0f } };
+    (void)gates_input_pointer(t, &hw);
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ vw, vh }, be));
+    GT_ASSERT(gates_node_layout_rect(t, root).x < 0);
+
+    /* Dragging vertical thumb to top and horizontal thumb to start. */
+    pointer(t, GATES_POINTER_DOWN, vw - 3, 2);
+    pointer(t, GATES_POINTER_MOVE, vw - 3, -200);
+    pointer(t, GATES_POINTER_UP, vw - 3, -200);
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ vw, vh }, be));
+    GT_ASSERT(gates_node_layout_rect(t, root).y == 0);
+
+    /* Track paging horizontally. */
+    gates_i32 x_before = gates_node_layout_rect(t, root).x;
+    pointer(t, GATES_POINTER_DOWN, 2, vh - 3);
+    pointer(t, GATES_POINTER_UP, 2, vh - 3);
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ vw, vh }, be));
+    GT_ASSERT(gates_node_layout_rect(t, root).x > x_before);
+
+    /* Tab focus to last button scrolls it into view via root scroll. */
+    gates_tree_set_focus(t, btns[0]);
+    for (int i = 0; i < 7; i++) GT_ASSERT(gates_tree_focus_next(t, false));
+    GT_ASSERT(gates_node_eq(gates_tree_focus(t), btns[7]));
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ vw, vh }, be));
+    gates_rect_t b7 = gates_node_layout_rect(t, btns[7]);
+    GT_ASSERT(b7.y >= 0 && b7.y + b7.h <= vh - GATES_SCROLLBAR_PX);
+
+    /* Accessibility scroll_by and hscroll_to work on root. */
+    GT_ASSERT_OK(gates_access_scroll_by(t, root, -1, true));
+    GT_ASSERT_OK(gates_access_hscroll_to(t, root, GATES_ACCESS_SCROLL_MAX));
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ vw, vh }, be));
+    gates_u32 hpos = 0, hpage = 0;
+    GT_ASSERT(gates_access_hscroll_info(t, root, &hpos, &hpage) && hpos == GATES_ACCESS_SCROLL_MAX);
+
+    gates_tree_destroy(t);
+}
+
+static gates_node_t make_eb_pane(gates_tree_t *t, gates_node_t parent, const char *title,
+                                 const gates_column_desc_t *cols, gates_u32 ncols,
+                                 gates_rows_model_t *m, bool with_help) {
+    gates_node_t pane = GATES_NODE_NULL, row = GATES_NODE_NULL, lbl = GATES_NODE_NULL,
+                 b1 = GATES_NODE_NULL, b2 = GATES_NODE_NULL, view = GATES_NODE_NULL, help = GATES_NODE_NULL;
+    GT_ASSERT_OK(gates_panel_create(t, parent, &pane));
+    GT_ASSERT_OK(gates_layout_set(t, pane, GATES_LAYOUT_KIND_COLUMN));
+    GT_ASSERT_OK(gates_layout_set_gap(t, pane, 6));
+    GT_ASSERT_OK(gates_panel_create(t, pane, &row));
+    GT_ASSERT_OK(gates_layout_set(t, row, GATES_LAYOUT_KIND_ROW));
+    GT_ASSERT_OK(gates_layout_set_gap(t, row, 6));
+    GT_ASSERT_OK(gates_label_create(t, row, (gates_str_t){ .ptr = (const gates_u8 *)title, .size = strlen(title) }, &lbl));
+    GT_ASSERT_OK(gates_layout_set_child_grow(t, lbl, 1));
+    GT_ASSERT_OK(gates_button_create(t, row, GATES_STR("Add"), nullptr, nullptr, &b1));
+    GT_ASSERT_OK(gates_button_create(t, row, GATES_STR("Del"), nullptr, nullptr, &b2));
+    GT_ASSERT_OK(gates_view_create(t, pane, &(gates_view_desc_t){ .columns = cols, .column_count = ncols, .header = true },
+                                   &view));
+    GT_ASSERT_OK(gates_layout_set_child_grow(t, view, 1));
+    GT_ASSERT_OK(gates_view_set_model(t, view, m));
+    if (with_help) GT_ASSERT_OK(gates_label_create(t, pane, GATES_STR("Help line"), &help));
+    return view;
+}
+
+static void test_exactbudget_like_nested_split_and_scroll(void) {
+    gates_tree_t *t = nullptr;
+    GT_ASSERT_OK(gates_tree_create(&(gates_tree_desc_t){0}, &t));
+    gates_node_t root = gates_tree_root(t);
+    GT_ASSERT_OK(gates_layout_set(t, root, GATES_LAYOUT_KIND_COLUMN));
+    GT_ASSERT_OK(gates_layout_set_padding(t, root, 10));
+    GT_ASSERT_OK(gates_layout_set_gap(t, root, 8));
+
+    /* Toolbar */
+    gates_node_t bar = GATES_NODE_NULL, n = GATES_NODE_NULL, spacer = GATES_NODE_NULL;
+    GT_ASSERT_OK(gates_panel_create(t, root, &bar));
+    GT_ASSERT_OK(gates_layout_set(t, bar, GATES_LAYOUT_KIND_ROW));
+    GT_ASSERT_OK(gates_layout_set_gap(t, bar, 6));
+    GT_ASSERT_OK(gates_label_create(t, bar, GATES_STR("Budget"), &n));
+    GT_ASSERT_OK(gates_textbox_create(t, bar, GATES_STR("52000"), 14, &n));
+    GT_ASSERT_OK(gates_button_create(t, bar, GATES_STR("Solve"), nullptr, nullptr, &n));
+    static const gates_option_t opts[] = { { .id = 1, .label = GATES_STR_INIT("Shipping") } };
+    GT_ASSERT_OK(gates_choice_create(t, bar, opts, 1, 1, &n));
+    GT_ASSERT_OK(gates_panel_create(t, bar, &spacer));
+    GT_ASSERT_OK(gates_layout_set_child_grow(t, spacer, 1));
+    GT_ASSERT_OK(gates_button_create(t, bar, GATES_STR("Import (.md)"), nullptr, nullptr, &n));
+    GT_ASSERT_OK(gates_button_create(t, bar, GATES_STR("Export (.md)"), nullptr, nullptr, &n));
+
+    /* Vertical split of two horizontal splits */
+    gates_node_t split = GATES_NODE_NULL, top = GATES_NODE_NULL, bottom = GATES_NODE_NULL;
+    GT_ASSERT_OK(gates_panel_create(t, root, &split));
+    GT_ASSERT_OK(gates_layout_set(t, split, GATES_LAYOUT_KIND_SPLIT));
+    GT_ASSERT_OK(gates_layout_set_split(t, split, GATES_SPLIT_VERTICAL, 520));
+    GT_ASSERT_OK(gates_layout_set_child_grow(t, split, 1));
+    GT_ASSERT_OK(gates_panel_create(t, split, &top));
+    GT_ASSERT_OK(gates_layout_set(t, top, GATES_LAYOUT_KIND_SPLIT));
+    GT_ASSERT_OK(gates_layout_set_split(t, top, GATES_SPLIT_HORIZONTAL, 410));
+    GT_ASSERT_OK(gates_panel_create(t, split, &bottom));
+    GT_ASSERT_OK(gates_layout_set(t, bottom, GATES_LAYOUT_KIND_SPLIT));
+    GT_ASSERT_OK(gates_layout_set_split(t, bottom, GATES_SPLIT_HORIZONTAL, 580));
+
+    static const gates_column_desc_t scols[] = {
+        { .id = 1, .label = GATES_STR_INIT("Shop"), .width = 140 },
+        { .id = 2, .label = GATES_STR_INIT("Fee"), .width = 80 },
+        { .id = 3, .label = GATES_STR_INIT("Free"), .width = 90 },
+    };
+    static const gates_column_desc_t icols[] = {
+        { .id = 1, .label = GATES_STR_INIT("Shop"), .width = 90 },
+        { .id = 2, .label = GATES_STR_INIT("Item"), .width = 150 },
+        { .id = 3, .label = GATES_STR_INIT("Price"), .width = 80 },
+    };
+    gates_u64 nrows = 15;
+    gates_rows_model_t m = { .user = &nrows, .count = eb_count, .id_at = eb_id, .index_of = eb_idx, .cell = eb_cell };
+    gates_node_t v_shop = make_eb_pane(t, top, "Shops", scols, 3, &m, true);
+    (void)make_eb_pane(t, top, "Items", icols, 3, &m, true);
+    (void)make_eb_pane(t, bottom, "Results", scols, 3, &m, false);
+    (void)make_eb_pane(t, bottom, "Detail", icols, 3, &m, false);
+    GT_ASSERT_OK(gates_label_create(t, root, GATES_STR("Ready"), &n));
+
+    /* 1. Normal window (1100x660): no root scrollbars, layout valid. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 1100, 660 }, be));
+    GT_ASSERT(gates_layout_validate(t, root));
+    GT_ASSERT(!gates_access_scroll_info(t, root, nullptr, nullptr));
+    gates_u32 hp = 0, hg = 0;
+    GT_ASSERT(!gates_access_hscroll_info(t, root, &hp, &hg));
+
+    /* 2. Medium window (850x420): views shrink cleanly inside splits and activate own scroll. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 850, 420 }, be));
+    GT_ASSERT(gates_layout_validate(t, root));
+    GT_ASSERT(!gates_access_scroll_info(t, root, nullptr, nullptr));
+    GT_ASSERT(gates_access_scroll_info(t, v_shop, &hp, &hg) && hg < GATES_ACCESS_SCROLL_MAX);
+
+    /* 3. Tiny window (480x240): root gains both scrollbars, layout valid, render crisp. */
+    GT_ASSERT_OK(gates_layout_run(t, (gates_size_t){ 480, 240 }, be));
+    GT_ASSERT(gates_layout_validate(t, root));
+    gates_node_t help = gates_node_next_sibling(t, v_shop);
+    gates_rect_t tr = gates_node_layout_rect(t, top);
+    gates_rect_t hr = gates_node_layout_rect(t, help);
+    GT_ASSERT(hr.h > 0);
+    GT_ASSERT(hr.y + hr.h <= tr.y + tr.h);
+    GT_ASSERT(gates_access_scroll_info(t, root, &hp, &hg));
+    GT_ASSERT(gates_access_hscroll_info(t, root, &hp, &hg));
+
+    gates_draw_list_t dl;
+    GT_ASSERT_OK(gates_draw_list_init(&dl, (gates_allocator_t){0}, 0));
+    GT_ASSERT_OK(gates_paint_tree(t, &dl, theme, be));
+    GT_ASSERT(gates_draw_list_balanced(&dl));
+    static gates_u32 pix[240][480];
+    memset(pix, 0, sizeof pix);
+    GT_ASSERT_OK(gates_render_soft(&dl, (gates_pixels_t){ .ptr = pix, .w = 480, .h = 240,
+                                                          .stride_bytes = 480 * 4 }, be));
+    /* Vertical split handle of `split` lies cleanly within viewport and has track/line pixels. */
+    int hy = tr.y + tr.h;
+    GT_ASSERT(hy > 0 && hy + GATES_SPLIT_HANDLE_PX < 240 - GATES_SCROLLBAR_PX);
+    gates_color_t px_line = gates_pixel_unpack(pix[hy + (GATES_SPLIT_HANDLE_PX - 1) / 2][150]);
+    GT_ASSERT(color_eq(px_line, gates_theme_color(theme, GATES_COLOR_CONTROL_BORDER)));
+
+    gates_draw_list_deinit(&dl);
+    gates_tree_destroy(t);
+}
+
 int main(void) {
     be = gates_text_backend_builtin();
     theme = gates_theme_light();
@@ -597,5 +879,8 @@ int main(void) {
     test_sideways_bars();
     test_sideways_stale_rects();
     test_sideways_slot_reuse();
+    test_root_auto_scroll_bars_and_paint();
+    test_root_auto_scroll_input_focus_access();
+    test_exactbudget_like_nested_split_and_scroll();
     return gt_report("test_scroll");
 }

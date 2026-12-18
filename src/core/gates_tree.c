@@ -68,6 +68,7 @@ static void slot_reset_content(gates_node_slot_t *s) {
     s->gap = 0;
     s->active_child = 0;
     s->abs_rect = (gates_rect_t){ 0, 0, 0, 0 };
+    s->min = (gates_size_t){ 0, 0 };
     s->pref = (gates_size_t){ 0, 0 };
     s->layout_rect = (gates_rect_t){ 0, 0, 0, 0 };
     s->split_ratio = 500;          /* centered until set */
@@ -226,6 +227,9 @@ static void pool_free_slot(gates_tree_t *tree, gates_u32 idx) {
     gates_i_commands_drop_scope(tree, idx, s->generation);
     if (tree->hover == idx) {
         tree->hover = GATES_NONE;
+    }
+    if (tree->split_hover == idx) {
+        tree->split_hover = GATES_NONE;
     }
     if (tree->pressed == idx) {
         tree->pressed = GATES_NONE;
@@ -429,6 +433,7 @@ gates_err_t gates_tree_create(const gates_tree_desc_t *desc, gates_tree_t **out_
     tree->state_first_free = GATES_NONE;
     tree->pending_head = tree->pending_tail = GATES_NONE;
     tree->hover = GATES_NONE;
+    tree->split_hover = GATES_NONE;
     tree->pressed = GATES_NONE;
     tree->drag_node = GATES_NONE;
     tree->drag_kind = GATES_DRAG_NONE;
@@ -825,6 +830,9 @@ gates_err_t gates_node_set_hidden(gates_tree_t *tree, gates_node_t node, bool hi
         /* Let go of whatever the pointer or a key held inside it. */
         if (tree->hover != GATES_NONE && inside(tree, tree->hover, node.index)) {
             tree->hover = GATES_NONE;
+        }
+        if (tree->split_hover != GATES_NONE && inside(tree, tree->split_hover, node.index)) {
+            tree->split_hover = GATES_NONE;
         }
         if (tree->pressed != GATES_NONE && inside(tree, tree->pressed, node.index)) {
             tree->pressed = GATES_NONE;
